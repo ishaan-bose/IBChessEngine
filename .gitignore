@@ -1,0 +1,6 @@
+# Made by Xmake and CodeLite, not a part of the program
+.xmake/
+build/
+.codelite/
+.cache/
+compile_commands.json
