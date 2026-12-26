@@ -1,0 +1,90 @@
+#include "board.hpp"
+#include "bitboard.hpp"
+#include <cstddef>
+#include <iostream>
+#include <sstream>
+#include <string>
+
+#define as static_cast
+
+void PutPiece(Board& board, Colour colour, PieceType type, int square)
+{
+	SetBit(board.pieces[as<size_t>(colour)][as<size_t>(type)], square);
+}
+
+void PrintBoard(const Board &board)
+{
+	using enum PieceType;
+	
+	for (int i = 7; i >= 0; i--)
+	{
+		std::cout << RowToRank(i) << ' ';
+		for (int j = 0; j < 8; j++) 
+		{
+			char symbol = '.';	// stays a dot if no piece is found on this square
+			for (auto colour : {Colour::white, Colour::black})
+			{
+				for (auto piece : {pawn, knight, bishop, rook, queen, king})
+				{
+					if (TestBit(board.pieces[as<size_t>(colour)][as<size_t>(piece)], GetSquare(i, j)))
+					{
+						symbol = PieceEnumToChar(piece, colour);
+					}
+				}
+			}
+			std::cout << symbol << ' ';
+		}
+		std::cout << '\n';
+	}
+	std::cout << "  a b c d e f g h\n";
+}
+
+Board BoardFromFen(const std::string& fen)
+{
+	Board board;
+	
+	std::istringstream input(fen);
+	std::string pieces, side, castling, enPassant;
+	input >> pieces >> side >> castling >> enPassant;
+	
+	std::istringstream ranks(pieces);
+	std::string rankText;
+	
+	for (int i = 7; i >= 0; i--)
+	{
+		std::getline(ranks, rankText, '/');
+		int col = 0;
+
+		for (char curSquare : rankText)
+		{
+			switch (curSquare)
+			{
+				case 'p':
+					PutPiece(board, Colour::black, PieceType::pawn, GetSquare(i, col));
+					col++;
+					break;
+
+
+				case '1': case '2': case '3': case '4':
+				case '5': case '6': case '7': case '8':
+					col += curSquare - '0';
+					break;
+			}
+		}
+	}
+	
+	board.WhoToMove = (side[0] == 'w') ? Colour::white : Colour::black;
+	
+	board.castlingRights |= (castling.find('K') != std::string::npos) ? 1 : 0;
+	board.castlingRights |= (castling.find('Q') != std::string::npos) ? 2 : 0;
+	board.castlingRights |= (castling.find('k') != std::string::npos) ? 4 : 0;
+	board.castlingRights |= (castling.find('q') != std::string::npos) ? 8 : 0;
+	
+	board.enPassantSquare =  (enPassant[0] == '-') ? -1 : GetSquare(enPassant[1] - '1', enPassant[0] - 'a');
+	
+	int halfMoveClockNum, FullMoveNum;
+	if( input >> halfMoveClockNum ) board.halfMoveClock = halfMoveClockNum;
+	if( input >> FullMoveNum ) board.fullMoveNumber = FullMoveNum;
+	
+	return board;
+}
