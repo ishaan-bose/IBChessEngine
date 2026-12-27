@@ -28,3 +28,6 @@ bool TestBit(BitBoard board, int square);
 void PrintBitboard(BitBoard board);
 
 int PopLowestSquare(BitBoard& board);
+
+BitBoard StraightAttacks(int square, BitBoard occupied);  // up, down, left, right for rook and queen
+BitBoard DiagonalAttacks(int square, BitBoard occupied);  // the four diagonals for bishop and queen 

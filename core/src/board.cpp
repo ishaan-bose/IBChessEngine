@@ -64,6 +64,61 @@ Board BoardFromFen(const std::string& fen)
 					col++;
 					break;
 
+				case 'n':
+					PutPiece(board, Colour::black, PieceType::knight, GetSquare(i, col));
+					col++;
+					break;
+
+				case 'b':
+					PutPiece(board, Colour::black, PieceType::bishop, GetSquare(i, col));
+					col++;
+					break;
+
+				case 'r':
+					PutPiece(board, Colour::black, PieceType::rook, GetSquare(i, col));
+					col++;
+					break;
+
+				case 'q':
+					PutPiece(board, Colour::black, PieceType::queen, GetSquare(i, col));
+					col++;
+					break;
+
+				case 'k':
+					PutPiece(board, Colour::black, PieceType::king, GetSquare(i, col));
+					col++;
+					break;
+
+				case 'P':
+					PutPiece(board, Colour::white, PieceType::pawn, GetSquare(i, col));
+					col++;
+					break;
+
+				case 'N':
+					PutPiece(board, Colour::white, PieceType::knight, GetSquare(i, col));
+					col++;
+					break;
+
+				case 'B':
+					PutPiece(board, Colour::white, PieceType::bishop, GetSquare(i, col));
+					col++;
+					break;
+
+				case 'R':
+					PutPiece(board, Colour::white, PieceType::rook, GetSquare(i, col));
+					col++;
+					break;
+
+				case 'Q':
+					PutPiece(board, Colour::white, PieceType::queen, GetSquare(i, col));
+					col++;
+					break;
+
+				case 'K':
+					PutPiece(board, Colour::white, PieceType::king, GetSquare(i, col));
+					col++;
+					break;
+
 
 				case '1': case '2': case '3': case '4':
 				case '5': case '6': case '7': case '8':

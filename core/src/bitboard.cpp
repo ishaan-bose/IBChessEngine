@@ -57,3 +57,125 @@ int PopLowestSquare(BitBoard& board)
 	
 	return LowestSquare;
 }
+
+BitBoard StraightAttacks(int square, BitBoard occupied)
+{
+    BitBoard result = 0;
+	
+	int row = square / 8;
+	int col = square % 8;
+	
+	while (row < 7)
+	{
+		row += 1;
+		SetBit(result, GetSquare(row, col));
+		if(TestBit(occupied, GetSquare(row, col)))
+		{
+			break;
+		}
+	}
+	
+	row = square / 8;
+	col = square % 8;
+	
+	while (row > 0)
+	{
+		row -= 1;
+		SetBit(result, GetSquare(row, col));
+		if(TestBit(occupied, GetSquare(row, col)))
+		{
+			break;
+		}
+	}
+	
+	row = square / 8;
+	col = square % 8;
+	
+	while(col < 7)
+	{
+		col += 1;
+		SetBit(result, GetSquare(row, col));
+		if(TestBit(occupied, GetSquare(row, col)))
+		{
+			break;
+		}
+	}
+	
+	row = square / 8;
+	col = square % 8;
+	
+	while(col > 0)
+	{
+		col -= 1;
+		SetBit(result, GetSquare(row, col));
+		if(TestBit(occupied, GetSquare(row, col)))
+		{
+			break;
+		}
+	}
+	
+    return result;
+}
+
+BitBoard DiagonalAttacks(int square, BitBoard occupied)
+{
+    BitBoard result = 0;
+	
+	int row = square / 8;
+	int col = square % 8;
+	
+	while (row < 7 && col < 7)
+	{
+		row += 1;
+		col += 1;
+		SetBit(result, GetSquare(row, col));
+		if(TestBit(occupied, GetSquare(row, col)))
+		{
+			break;
+		}
+	}
+	
+	row = square / 8;
+	col = square % 8;
+	
+	while (row < 7 && col > 0)
+	{
+		row += 1;
+		col -= 1;
+		SetBit(result, GetSquare(row, col));
+		if(TestBit(occupied, GetSquare(row, col)))
+		{
+			break;
+		}
+	}
+	
+	row = square / 8;
+	col = square % 8;
+	
+	while (row > 0 && col < 7)
+	{
+		row -= 1;
+		col += 1;
+		SetBit(result, GetSquare(row, col));
+		if(TestBit(occupied, GetSquare(row, col)))
+		{
+			break;
+		}
+	}
+	
+	row = square / 8;
+	col = square % 8;
+	
+	while (row > 0 && col > 0)
+	{
+		row -= 1;
+		col -= 1;
+		SetBit(result, GetSquare(row, col));
+		if(TestBit(occupied, GetSquare(row, col)))
+		{
+			break;
+		}
+	}
+	
+    return result;
+}

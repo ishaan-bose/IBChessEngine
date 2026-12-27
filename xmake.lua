@@ -4,6 +4,7 @@
 add_rules("mode.debug", "mode.release")
 set_languages("c++20")
 set_warnings("all")
+add_requires("gtest", {configs = {main = true}})
 
 target("core")
     set_kind("static")
@@ -21,3 +22,4 @@ target("tests")
     add_deps("core")
 	add_files("tests/src/*.cpp")
     add_includedirs("tests/include")
+    add_packages("gtest")

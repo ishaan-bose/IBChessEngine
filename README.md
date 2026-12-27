@@ -22,6 +22,8 @@ I have multiple future planned projects too.
 I am doing it in such a way that while initial learning is assisted with help of AI's such as claude, gemini, etc.
 once I learn everything, I am the one who like understands and holds all the knowledge, and I can completely recreate
 everything using only my own knowledge, and simple googling for exact code documentations or
-very specific methods, algorithms, etc. and I can rebuild it. 
+very specific methods, algorithms, etc. and I can rebuild it.
 
-every single line of code is gauranteed to be written completely by hand, though the learning of it initially may be from an AI.
+exception: the tests folder: the tests folder is ai assisted with a mix of my own and AI generated tests.
+
+every single line of code that is not a test is gauranteed to be written completely by hand, though the learning of it initially may be from an AI.
