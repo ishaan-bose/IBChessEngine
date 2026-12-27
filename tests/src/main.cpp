@@ -129,6 +129,52 @@ TEST(Attacks, King)
 	EXPECT_EQ(total, 420);
 }
 
+TEST(Attacks, Pawn)
+{
+	auto table = MakePawnAttacks();
+	EXPECT_EQ(PawnAttacks, table);	// the global one is filled the same way
+	const auto& white = table[static_cast<std::size_t>(Colour::white)];
+	const auto& black = table[static_cast<std::size_t>(Colour::black)];
+
+	// from d4 white attacks c5 and e5, black attacks c3 and e3
+	BitBoard expectedWhite = 0;
+	SetBit(expectedWhite, GetSquare(4, 2));
+	SetBit(expectedWhite, GetSquare(4, 4));
+	EXPECT_EQ(white[GetSquare(3, 3)], expectedWhite);
+
+	BitBoard expectedBlack = 0;
+	SetBit(expectedBlack, GetSquare(2, 2));
+	SetBit(expectedBlack, GetSquare(2, 4));
+	EXPECT_EQ(black[GetSquare(3, 3)], expectedBlack);
+
+	// on the side files there is only one attack, with no wrapping to the other side
+	BitBoard onlyB3 = 0;
+	SetBit(onlyB3, GetSquare(2, 1));
+	EXPECT_EQ(white[GetSquare(1, 0)], onlyB3);	// white pawn on a2
+
+	BitBoard onlyG6 = 0;
+	SetBit(onlyG6, GetSquare(5, 6));
+	EXPECT_EQ(black[GetSquare(6, 7)], onlyG6);	// black pawn on h7
+
+	// nothing is beyond the last rank
+	for (int j = 0; j < 8; j++)
+	{
+		EXPECT_EQ(white[GetSquare(7, j)], 0u) << "column " << j;
+		EXPECT_EQ(black[GetSquare(0, j)], 0u) << "column " << j;
+	}
+
+	// 7 ranks with 14 attacks each, for both colours
+	int totalWhite = 0;
+	int totalBlack = 0;
+	for (int square = 0; square < 64; square++)
+	{
+		totalWhite += std::popcount(white[square]);
+		totalBlack += std::popcount(black[square]);
+	}
+	EXPECT_EQ(totalWhite, 98);
+	EXPECT_EQ(totalBlack, 98);
+}
+
 TEST(Attacks, StraightStopsAtBlocker)
 {
 	// from a1 with a piece on a3 and nothing on the first rank

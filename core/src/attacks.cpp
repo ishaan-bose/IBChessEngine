@@ -1,17 +1,20 @@
 #include "attacks.hpp"
 #include "bitboard.hpp"
+#include "board.hpp"
 #include <array>
 #include <bit>
+
+#define as static_cast
 
 //this part of the program is for a super fast lookup for knight attacks
 //and is done ONLY at the start of program and not continuously
 //infact doing it with constexpr can also be fine ngl though its fine not necessary
-std::array<BitBoard, 64> MakeKnightAttacks()
+Arr<BitBoard, 64> MakeKnightAttacks()
 {
-	std::array<BitBoard, 64> table {};
+	Arr<BitBoard, 64> table {};
 	const int jumps[8][2] = { {2,1}, {1,2}, {-1, -2}, {-2, -1}, {-1, 2}, {2, -1}, {1, -2}, {-2, 1}};
 	
-	for (int square = 0; square < 64; square++) 
+	for (int square = 0; square < 64; square++)
 	{
 		int row = square / 8;
         int col = square % 8;
@@ -32,9 +35,9 @@ std::array<BitBoard, 64> MakeKnightAttacks()
 }
 
 //similarly for king ones
-std::array<BitBoard, 64> MakeKingAttacks()
+Arr<BitBoard, 64> MakeKingAttacks()
 {
-	std::array<BitBoard, 64> table {};
+	Arr<BitBoard, 64> table {};
 	const int jumps[8][2] = { {1,0}, {0,1}, {-1, 0}, {0, -1}, {1, -1}, {-1, 1}, {1, 1}, {-1, -1}};
 	
 	for (int square = 0; square < 64; square++) 
@@ -59,14 +62,14 @@ std::array<BitBoard, 64> MakeKingAttacks()
 
 
 
-const std::array<BitBoard, 64> KnightAttacks = MakeKnightAttacks();
-const std::array<BitBoard, 64> KingAttacks = MakeKingAttacks();
+const Arr<BitBoard, 64> KnightAttacks = MakeKnightAttacks();
+const Arr<BitBoard, 64> KingAttacks = MakeKingAttacks();
 
 // Magic numbers from Shallow Blue (src/attacks.h), MIT licence,
 // Copyright (c) 2017-2019 Rhys Rustad-Elliott
 // https://github.com/GunshipPenguin/shallow-blue
 
-const std::array<BitBoard, 64> RookMagics = {
+const Arr<BitBoard, 64> RookMagics = {
     0xa8002c000108020ULL, 0x6c00049b0002001ULL, 0x100200010090040ULL, 0x2480041000800801ULL,
     0x280028004000800ULL, 0x900410008040022ULL, 0x280020001001080ULL, 0x2880002041000080ULL,
     0xa000800080400034ULL, 0x4808020004000ULL, 0x2290802004801000ULL, 0x411000d00100020ULL,
@@ -85,7 +88,7 @@ const std::array<BitBoard, 64> RookMagics = {
     0x489a000810200402ULL, 0x1004400080a13ULL, 0x4000011008020084ULL, 0x26002114058042ULL,
 };
 
-const std::array<BitBoard, 64> BishopMagics = {
+const Arr<BitBoard, 64> BishopMagics = {
     0x89a1121896040240ULL, 0x2004844802002010ULL, 0x2068080051921000ULL, 0x62880a0220200808ULL,
     0x4042004000000ULL, 0x100822020200011ULL, 0xc00444222012000aULL, 0x28808801216001ULL,
     0x400492088408100ULL, 0x201c401040c0084ULL, 0x840800910a0010ULL, 0x82080240060ULL,
@@ -104,15 +107,15 @@ const std::array<BitBoard, 64> BishopMagics = {
     0x1000042304105ULL, 0x10008830412a00ULL, 0x2520081090008908ULL, 0x40102000a0a60140ULL,
 };
 
-std::array<BitBoard, 64> RookMasks;
-std::array<int, 64>      RookShifts;
-std::array<int, 64>      RookStarts;
-std::array<BitBoard, 102400> RookTable;
+Arr<BitBoard, 64> RookMasks;
+Arr<int, 64>      RookShifts;
+Arr<int, 64>      RookStarts;
+Arr<BitBoard, 102400> RookTable;
 
-std::array<BitBoard, 64> BishopMasks;
-std::array<int, 64>      BishopShifts;
-std::array<int, 64>      BishopStarts;
-std::array<BitBoard, 5248> BishopTable;
+Arr<BitBoard, 64> BishopMasks;
+Arr<int, 64>      BishopShifts;
+Arr<int, 64>      BishopStarts;
+Arr<BitBoard, 5248> BishopTable;
 
 BitBoard RookMask(int square)
 {
@@ -259,3 +262,49 @@ BitBoard QueenAttacks(int square, BitBoard occupied)
 {
     return RookAttacks(square, occupied) | BishopAttacks(square, occupied);
 }
+
+Arr<Arr<BitBoard, 64>, 2> MakePawnAttacks()
+{
+	Arr<Arr<BitBoard, 64>, 2> PawnAttacks {};
+	
+	//first for white
+
+	for (int square = 0; square < 64; square++)
+	{
+		int newRow = (square / 8) + 1;
+		int newColumn = (square % 8) + 1;
+		
+		if(0 <= newRow && newRow <= 7 && 0 <= newColumn && newColumn <= 7)
+		{
+			SetBit(PawnAttacks[as<int>(Colour::white)][square], GetSquare(newRow, newColumn));
+		}
+		
+		newRow = (square / 8) + 1;
+		newColumn = (square % 8) - 1;
+		
+		if(0 <= newRow && newRow <= 7 && 0 <= newColumn && newColumn <= 7)
+		{
+			SetBit(PawnAttacks[as<int>(Colour::white)][square], GetSquare(newRow, newColumn));
+		}
+		
+		newRow = (square / 8) - 1;
+		newColumn = (square % 8) + 1;
+		
+		if(0 <= newRow && newRow <= 7 && 0 <= newColumn && newColumn <= 7)
+		{
+			SetBit(PawnAttacks[as<int>(Colour::black)][square], GetSquare(newRow, newColumn));
+		}
+		
+		newRow = (square / 8) - 1;
+		newColumn = (square % 8) - 1;
+		
+		if(0 <= newRow && newRow <= 7 && 0 <= newColumn && newColumn <= 7)
+		{
+			SetBit(PawnAttacks[as<int>(Colour::black)][square], GetSquare(newRow, newColumn));
+		}
+	}
+	
+	return PawnAttacks;
+}
+
+const Arr<Arr<BitBoard, 64>, 2> PawnAttacks = MakePawnAttacks();

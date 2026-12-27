@@ -1,14 +1,21 @@
 #pragma once
 #include "bitboard.hpp"
 #include <array>
+#include <cstddef>
 
-extern const std::array<BitBoard, 64> KnightAttacks;
-extern const std::array<BitBoard, 64> KingAttacks;
+template <typename T, std::size_t N>
+using Arr = std::array<T, N>;
 
-std::array<BitBoard, 64> MakeKnightAttacks();
-std::array<BitBoard, 64> MakeKingAttacks();
+extern const Arr<BitBoard, 64> KnightAttacks;
+extern const Arr<BitBoard, 64> KingAttacks;
+extern const Arr<Arr<BitBoard, 64>, 2> PawnAttacks;
+
+Arr<BitBoard, 64> MakeKnightAttacks();
+Arr<BitBoard, 64> MakeKingAttacks();
 
 void InitSlidingAttacks();
 BitBoard RookAttacks(int square, BitBoard occupied);
 BitBoard BishopAttacks(int square, BitBoard occupied);
 BitBoard QueenAttacks(int square, BitBoard occupied);
+
+Arr<Arr<BitBoard, 64>, 2> MakePawnAttacks();
