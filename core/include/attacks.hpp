@@ -19,3 +19,6 @@ BitBoard BishopAttacks(int square, BitBoard occupied);
 BitBoard QueenAttacks(int square, BitBoard occupied);
 
 Arr<Arr<BitBoard, 64>, 2> MakePawnAttacks();
+
+extern std::array<std::array<BitBoard, 64>, 64> Between;
+extern std::array<std::array<BitBoard, 64>, 64> Line;

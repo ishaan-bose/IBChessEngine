@@ -117,6 +117,9 @@ Arr<int, 64>      BishopShifts;
 Arr<int, 64>      BishopStarts;
 Arr<BitBoard, 5248> BishopTable;
 
+Arr<Arr<BitBoard, 64>, 64> Between;
+Arr<Arr<BitBoard, 64>, 64> Line;
+
 BitBoard RookMask(int square)
 {
 	BitBoard mask = 0;
@@ -244,11 +247,35 @@ void InitSlidingAttacks()
 
         start += 1 << std::popcount(mask);
     }
+	
+	for (int a = 0; a < 64; a++)
+	{
+		for (int b = 0; b < 64; b++) 
+		{
+			BitBoard bitA = 1ULL << a;
+			BitBoard bitB = 1ULL << b;
+			
+			if(StraightAttacks(a, 0) & bitB)
+			{
+				Line[a][b] = (StraightAttacks(a, 0) & StraightAttacks(b, 0)) | bitA | bitB;
+				Between[a][b] = StraightAttacks(a, bitB) & StraightAttacks(b, bitA);
+			}
+			else if(DiagonalAttacks(a, 0) & bitB)
+			{
+				Line[a][b] = (DiagonalAttacks(a, 0) & DiagonalAttacks(b, 0)) | bitA | bitB;
+				Between[a][b] = DiagonalAttacks(a, bitB) & DiagonalAttacks(b, bitA);
+			}
+			else
+			{
+				Line[a][b] = Between[a][b] = 0;
+			}
+		}
+	}
 }
 
 BitBoard RookAttacks(int square, BitBoard occupied)
 {
-	auto blockers = occupied & RookMasks[square];
+	auto 		blockers = occupied & RookMasks[square];
 	return RookTable[RookStarts[square] + ((blockers * RookMagics[square]) >> RookShifts[square])];
 }
 

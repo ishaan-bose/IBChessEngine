@@ -7,8 +7,8 @@
 #include <string>
 #include <utility>
 
-enum class Colour { white, black };
-enum class PieceType { pawn, knight, bishop, rook, queen, king };
+enum class Colour : OneByteData { white, black };
+enum class PieceType : OneByteData { pawn, knight, bishop, rook, queen, king };
 
 template <typename T, std::size_t N>
 using Arr = std::array<T, N>;

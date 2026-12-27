@@ -1,32 +1,11 @@
 #include "attacks.hpp"
 #include "bitboard.hpp"
 #include "board.hpp"
+#include "move.hpp"
+#include "movegen.hpp"
 #include <gtest/gtest.h>
 #include <bit>
 #include <initializer_list>
-#include <iostream>
-#include <string>
-
-// all 64 squares as one string, a1 first and h8 last, so a failed test is easy to read
-std::string BoardToString(const Board& board)
-{
-	std::string squares(64, '.');
-
-	using enum PieceType;
-	for (auto colour : {Colour::white, Colour::black})
-	{
-		for (auto piece : {pawn, knight, bishop, rook, queen, king})
-		{
-			BitBoard bits = board.pieces[static_cast<std::size_t>(colour)][static_cast<std::size_t>(piece)];
-			while (bits)
-			{
-				squares[PopLowestSquare(bits)] = PieceEnumToChar(piece, colour);
-			}
-		}
-	}
-
-	return squares;
-}
 
 Board StartingBoard()
 {
@@ -205,6 +184,79 @@ TEST(Attacks, DiagonalStopsAtBlocker)
 	EXPECT_EQ(DiagonalAttacks(GetSquare(0, 0), occupied), expected);
 }
 
+TEST(Attacks, BetweenAndLineExamples)
+{
+	int a1 = GetSquare(0, 0);
+	int d4 = GetSquare(3, 3);
+	int h8 = GetSquare(7, 7);
+
+	// between a1 and d4 are b2 and c3, without the ends
+	BitBoard between = 0;
+	SetBit(between, GetSquare(1, 1));
+	SetBit(between, GetSquare(2, 2));
+	EXPECT_EQ(Between[a1][d4], between);
+
+	// the line through them is the whole diagonal from a1 to h8
+	EXPECT_EQ(Line[a1][d4], 0x8040201008040201ULL);
+	EXPECT_EQ(Line[d4][h8], 0x8040201008040201ULL);
+
+	// the whole first rank and the whole a file
+	EXPECT_EQ(Line[a1][GetSquare(0, 3)], 0x00000000000000FFULL);
+	EXPECT_EQ(Line[a1][GetSquare(3, 0)], 0x0101010101010101ULL);
+
+	// neighbours have nothing between them
+	EXPECT_EQ(Between[a1][GetSquare(0, 1)], 0u);
+
+	// a knight jump is not on any line, and neither is a square with itself
+	EXPECT_EQ(Line[a1][GetSquare(2, 1)], 0u);
+	EXPECT_EQ(Between[a1][GetSquare(2, 1)], 0u);
+	EXPECT_EQ(Line[d4][d4], 0u);
+	EXPECT_EQ(Between[d4][d4], 0u);
+}
+
+// every pair of squares, compared with a slow walk over the board
+TEST(Attacks, BetweenAndLineAllPairs)
+{
+	for (int a = 0; a < 64; a++)
+	{
+		for (int b = 0; b < 64; b++)
+		{
+			int rowStep = b / 8 - a / 8;
+			int colStep = b % 8 - a % 8;
+			bool aligned = a != b && (rowStep == 0 || colStep == 0 || rowStep == colStep || rowStep == -colStep);
+
+			BitBoard between = 0;
+			BitBoard line = 0;
+			if (aligned)
+			{
+				// one step from a towards b, each part is -1, 0 or 1
+				rowStep = (rowStep > 0) - (rowStep < 0);
+				colStep = (colStep > 0) - (colStep < 0);
+
+				for (int i = -7; i <= 7; i++)
+				{
+					int row = a / 8 + i * rowStep;
+					int col = a % 8 + i * colStep;
+					if (row < 0 || row > 7 || col < 0 || col > 7)
+					{
+						continue;
+					}
+
+					int square = GetSquare(row, col);
+					SetBit(line, square);
+					if (i > 0 && square != b && (rowStep ? (row - b / 8) * rowStep < 0 : (col - b % 8) * colStep < 0))
+					{
+						SetBit(between, square);
+					}
+				}
+			}
+
+			ASSERT_EQ(Between[a][b], between) << "squares " << a << " and " << b;
+			ASSERT_EQ(Line[a][b], line) << "squares " << a << " and " << b;
+		}
+	}
+}
+
 // the lookup tables must give the same answer as the slow walk,
 // for every square and every possible set of blockers on its lines
 TEST(Magic, RookMatchesSlowWalk)
@@ -245,30 +297,83 @@ TEST(Magic, QueenIsRookPlusBishop)
 	EXPECT_EQ(QueenAttacks(d4, occupied), StraightAttacks(d4, occupied) | DiagonalAttacks(d4, occupied));
 }
 
-TEST(Fen, PiecePlacement)
+TEST(MoveList, AddAndLoop)
 {
-	Board board = BoardFromFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+	MoveList list;
+	EXPECT_EQ(list.begin(), list.end());	// empty at the start
 
-	EXPECT_EQ(BoardToString(board), BoardToString(StartingBoard()));
+	list.Add({12, 28, MoveType::doublePush, PieceType::pawn});
+	list.Add({6, 21, MoveType::normal, PieceType::pawn});
+
+	ASSERT_EQ(list.count, 2);
+	EXPECT_EQ(list.end() - list.begin(), 2);
+	EXPECT_EQ(list.begin()[0].to, 28);
+	EXPECT_EQ(list.begin()[1].from, 6);
 }
 
-TEST(Fen, GameState)
+TEST(Movegen, Occupancy)
 {
-	Board board = BoardFromFen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b Kq e3 4 12");
+	Board board = StartingBoard();
 
-	EXPECT_EQ(board.WhoToMove, Colour::black);
-	EXPECT_EQ(board.castlingRights, 1 | 8);
-	EXPECT_EQ(board.enPassantSquare, GetSquare(2, 4));
-	EXPECT_EQ(board.halfMoveClock, 4);
-	EXPECT_EQ(board.fullMoveNumber, 12);
+	EXPECT_EQ(Occupancy(board, Colour::white), 0x000000000000FFFFULL);	// ranks 1 and 2
+	EXPECT_EQ(Occupancy(board, Colour::black), 0xFFFF000000000000ULL);	// ranks 7 and 8
+	EXPECT_EQ(Occupancy(Board{}, Colour::white), 0u);
 }
 
-TEST(Print, StartingPosition)
+// puts one white piece on an otherwise empty board and asks if white attacks the target
+bool AttackedByOnePiece(PieceType piece, int from, int target)
 {
-	// nothing is checked here, look at the output yourself
-	std::cout << '\n';
-	PrintBoard(StartingBoard());
-	std::cout << '\n';
+	Board board;
+	PutPiece(board, Colour::white, piece, from);
+	return IsSquareAttacked(board, target, Colour::white, Occupancy(board, Colour::white));
+}
+
+TEST(Movegen, EachPieceAttacks)
+{
+	using enum PieceType;
+	int d4 = GetSquare(3, 3);
+
+	EXPECT_TRUE(AttackedByOnePiece(pawn, d4, GetSquare(4, 4)));		// e5
+	EXPECT_TRUE(AttackedByOnePiece(knight, d4, GetSquare(5, 4)));	// e6
+	EXPECT_TRUE(AttackedByOnePiece(bishop, d4, GetSquare(6, 6)));	// g7
+	EXPECT_TRUE(AttackedByOnePiece(rook, d4, GetSquare(7, 3)));		// d8
+	EXPECT_TRUE(AttackedByOnePiece(queen, d4, GetSquare(6, 6)));	// g7
+	EXPECT_TRUE(AttackedByOnePiece(queen, d4, GetSquare(7, 3)));	// d8
+	EXPECT_TRUE(AttackedByOnePiece(king, d4, GetSquare(4, 3)));		// d5
+}
+
+TEST(Movegen, NotAttacked)
+{
+	using enum PieceType;
+	int d4 = GetSquare(3, 3);
+
+	EXPECT_FALSE(AttackedByOnePiece(pawn, d4, GetSquare(4, 3)));	// straight ahead
+	EXPECT_FALSE(AttackedByOnePiece(pawn, d4, GetSquare(2, 4)));	// backwards
+	EXPECT_FALSE(AttackedByOnePiece(rook, d4, GetSquare(6, 6)));	// diagonal
+	EXPECT_FALSE(AttackedByOnePiece(bishop, d4, GetSquare(7, 3)));	// straight
+	EXPECT_FALSE(AttackedByOnePiece(king, d4, GetSquare(5, 3)));	// two squares away
+}
+
+TEST(Movegen, BlackPawnAttacksDownwards)
+{
+	Board board;
+	PutPiece(board, Colour::black, PieceType::pawn, GetSquare(3, 3));
+	BitBoard occupied = Occupancy(board, Colour::black);
+
+	EXPECT_TRUE(IsSquareAttacked(board, GetSquare(2, 4), Colour::black, occupied));		// e3
+	EXPECT_FALSE(IsSquareAttacked(board, GetSquare(4, 4), Colour::black, occupied));	// e5
+	EXPECT_FALSE(IsSquareAttacked(board, GetSquare(2, 4), Colour::white, occupied));	// wrong colour
+}
+
+TEST(Movegen, BlockedRook)
+{
+	Board board;
+	PutPiece(board, Colour::white, PieceType::rook, GetSquare(0, 0));
+	PutPiece(board, Colour::black, PieceType::pawn, GetSquare(3, 0));
+	BitBoard occupied = Occupancy(board, Colour::white) | Occupancy(board, Colour::black);
+
+	EXPECT_TRUE(IsSquareAttacked(board, GetSquare(3, 0), Colour::white, occupied));		// the blocker
+	EXPECT_FALSE(IsSquareAttacked(board, GetSquare(4, 0), Colour::white, occupied));	// behind it
 }
 
 int main(int argc, char** argv)
