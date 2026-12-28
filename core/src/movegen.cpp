@@ -79,7 +79,7 @@ static inline void AddMoves(MoveList& list, int from, BitBoard targets)
 
 static bool PinAllows(int from, int to, BitBoard pinned, int kingSquare)
 {
-    if(TestBit(pinned, from))
+    if(!TestBit(pinned, from))
 		return true;
 	
 	return TestBit(Line[kingSquare][from], to);
@@ -95,7 +95,7 @@ static void AddPawnMoves(MoveList& list, BitBoard targets, int offset, MoveType 
 	{
 		auto to = PopLowestSquare(targets);
 		auto from = to - offset;
-		if (!PinAllows(from, to, pinnedMask, kingSquare))
+		if (PinAllows(from, to, pinnedMask, kingSquare))
 		{
 			list.Add({as<OneByteData>(from), as<OneByteData>(to), type, PieceType::knight});
 			// again, it DOESN'T MATTER WHAT TYPE OF PROMOTION IT IS.
@@ -189,7 +189,42 @@ void GenerateLegalMoves(const Board& board, MoveList& list)
 		}
 	}
 	
-	//	TODO: IMPLEMENT CASTLING
+	//	CASTLING:
+	
+	if (!howManyPiecesGivingUsCheck)
+	{
+		// black's squares are white's plus 56
+		const int offset = (ourColour == Colour::white) ? 0 : 56;
+
+		const int kingSideBit  = (ourColour == Colour::white) ? 1 : 4;
+		const int QueenSideBit  = (ourColour == Colour::white) ? 2 : 8;
+
+		if (board.castlingRights & kingSideBit)
+		{
+			const BitBoard mustBeEmpty =
+				(1ULL << (5 + offset)) | (1ULL << (6 + offset));
+			
+			if ( !(mustBeEmpty & allOccupiedSquares)
+			&& !IsSquareAttacked(board, 5 + offset /*this is the f square*/, enemyColour, allOccupiedSquares)
+			&& !IsSquareAttacked(board, 6 + offset /*this is the g square*/, enemyColour, allOccupiedSquares))
+			{
+				list.Add({as<OneByteData>(4 + offset), as<OneByteData>(6 + offset), MoveType::castling, PieceType::knight});
+			}
+		}
+		
+		if (board.castlingRights & QueenSideBit)
+		{
+			const BitBoard mustBeEmpty =
+				(1ULL << (1 + offset)) | (1ULL << (2 + offset)) | (1ULL << (3 + offset));
+			
+			if ( !(mustBeEmpty & allOccupiedSquares)
+			&& !IsSquareAttacked(board, 2 + offset /*this is the c square*/, enemyColour, allOccupiedSquares)
+			&& !IsSquareAttacked(board, 3 + offset /*this is the d square*/, enemyColour, allOccupiedSquares))
+			{
+				list.Add({as<OneByteData>(4 + offset), as<OneByteData>(2 + offset), MoveType::castling, PieceType::knight});
+			}
+		}
+	}
 		
 	BitBoard pinnedMask = 0;
 	auto PiecesPinningUs =
