@@ -6,6 +6,15 @@
 
 #define as static_cast
 
+constexpr BitBoard FILE_A = 0x0101010101010101ULL;
+constexpr BitBoard FILE_H = 0x8080808080808080ULL;
+constexpr BitBoard RANK_1 = 0x00000000000000FFULL;
+constexpr BitBoard RANK_3 = 0x0000000000FF0000ULL;
+constexpr BitBoard RANK_6 = 0x0000FF0000000000ULL;
+constexpr BitBoard RANK_8 = 0xFF00000000000000ULL;
+
+
+
 BitBoard Occupancy(const Board& board, Colour colour)
 {
 	BitBoard result = 0;
@@ -18,7 +27,7 @@ BitBoard Occupancy(const Board& board, Colour colour)
 
 bool IsSquareAttacked(const Board& board, int square, Colour by, BitBoard occupied)
 {
-    auto ArrayOfOtherColourPieces = board.pieces[as<int>(by)];
+    const auto& ArrayOfOtherColourPieces = board.pieces[as<int>(by)];
 	auto otherColour = 1 - as<int>(by);
 	
 	if (PawnAttacks[otherColour][square] & ArrayOfOtherColourPieces[as<int>(PieceType::pawn)])
@@ -54,37 +63,114 @@ bool IsSquareAttacked(const Board& board, int square, Colour by, BitBoard occupi
 	return false;
 }
 
+//compiler please inline ts 🙏
+static inline void AddMoves(MoveList& list, int from, BitBoard targets)
+{
+    // while targets != 0: pop a square, add a normal move from "from" to it
+	
+	while (targets != 0)
+	{
+		auto to = PopLowestSquare(targets);
+		list.Add({as<OneByteData>(from), as<OneByteData>(to), MoveType::normal, PieceType::knight});
+		// again, since its not a promotion type, it shouldn't matter much, so simply I am going to promote it to a Knight
+		// which will never ever happen, because I like knights :)
+	}
+}
+
+static bool PinAllows(int from, int to, BitBoard pinned, int kingSquare)
+{
+    if(TestBit(pinned, from))
+		return true;
+	
+	return TestBit(Line[kingSquare][from], to);
+}
+
+static void AddPawnMoves(MoveList& list, BitBoard targets, int offset, MoveType type,
+                         BitBoard pinnedMask, int kingSquare)
+{
+    // promotions = the targets on RANK_1 or RANK_8
+    // remove those from targets
+
+    // for each "to" left in targets:
+    //     from = to - offset
+    //     if PinAllows: add one move of "type"
+
+    // for each "to" in promotions:
+    //     from = to - offset
+    //     if PinAllows: add four moves, type promotion (queen, rook, bishop, knight)
+	
+	auto promotions = RANK_1 | RANK_8;
+	targets = targets & ~promotions;
+	
+	while (targets != 0)
+	{
+		auto to = PopLowestSquare(targets);
+		auto from = to - offset;
+		if (PinAllows(from, to, pinnedMask, kingSquare))
+		{
+			list.Add({as<OneByteData>(from), as<OneByteData>(to), type, PieceType::knight});
+			// again, it DOESN'T MATTER WHAT TYPE OF PROMOTION IT IS.
+		}
+	}
+	
+	while (promotions != 0)
+	{
+		auto to = PopLowestSquare(targets);
+		auto from = to - offset;
+		if (PinAllows(from, to, pinnedMask, kingSquare))
+		{
+			//FINALLY IT MATTERS PROMOTION TYPE
+			list.Add({as<OneByteData>(from), as<OneByteData>(to), type, PieceType::knight});
+			list.Add({as<OneByteData>(from), as<OneByteData>(to), type, PieceType::bishop});
+			list.Add({as<OneByteData>(from), as<OneByteData>(to), type, PieceType::rook});
+			list.Add({as<OneByteData>(from), as<OneByteData>(to), type, PieceType::queen});
+		}
+	}
+}
 
 void GenerateLegalMoves(const Board& board, MoveList& list)
-{
-	/*
-	 * us, them    = side to move, and the other colour
-	own         = Occupancy(board, us)
-	occupied    = own | Occupancy(board, them)
-	kingSquare  = countr_zero(our king bitboard)
-	 * */
-	 
+{	 
 	auto ourColour = board.WhoToMove;
 	auto enemyColour = (ourColour == Colour::white) ? Colour::black : Colour::white;
 	auto ourPieces = Occupancy(board, ourColour);
+	auto enemyPieces = Occupancy(board, enemyColour);
 	auto allOccupiedSquares = Occupancy(board, enemyColour) | ourPieces;
-	auto ourKingSquare = std::countr_zero(board.pieces[as<int>(ourColour)][as<int>(PieceType::king)]);
 	
-	//quite a very weird and hard to read looking ahh code. read it slowly and carefully.
-	auto whoIsGivingCheckToUs = (
-		( PawnAttacks[as<int>(ourColour)][ourKingSquare] & board.pieces[as<int>(enemyColour)][as<int>(PieceType::pawn)]) | 
-		( KnightAttacks[ourKingSquare] & board.pieces[as<int>(enemyColour)][as<int>(PieceType::knight)]) |
-		( BishopAttacks(ourKingSquare, allOccupiedSquares) & (board.pieces[as<int>(enemyColour)][as<int>(PieceType::bishop)] | board.pieces[as<int>(enemyColour)][as<int>(PieceType::queen)])) | 
-		( RookAttacks(ourKingSquare, allOccupiedSquares) & (board.pieces[as<int>(enemyColour)][as<int>(PieceType::rook)] | board.pieces[as<int>(enemyColour)][as<int>(PieceType::queen)]))
-	);
+	const auto& ours = board.pieces[as<int>(ourColour)];
+	const auto& theirs = board.pieces[as<int>(enemyColour)];
 	
+	auto ourPawns = ours[as<int>(PieceType::pawn)];
+	auto ourKing = ours[as<int>(PieceType::king)];
+	auto ourKnights = ours[as<int>(PieceType::knight)];
+	auto ourDiagonalPieces = ours[as<int>(PieceType::bishop)] | ours[as<int>(PieceType::queen)];
+	auto ourStraightPieces = ours[as<int>(PieceType::rook)] | ours[as<int>(PieceType::queen)];
+	
+	
+	auto enemyPawns = theirs[as<int>(PieceType::pawn)];
+	auto enemyKnights = theirs[as<int>(PieceType::knight)];
+	auto enemyDiagonalPieces = theirs[as<int>(PieceType::bishop)] | theirs[as<int>(PieceType::queen)];
+	auto enemyStraightPieces = theirs[as<int>(PieceType::rook)] | theirs[as<int>(PieceType::queen)];
+	
+	auto ourKingSquare = std::countr_zero(ourKing);
+	
+	auto whoIsGivingCheckToUs =
+		(PawnAttacks[as<int>(ourColour)][ourKingSquare] & enemyPawns) |
+		(KnightAttacks[ourKingSquare] & enemyKnights) |
+		(BishopAttacks(ourKingSquare, allOccupiedSquares) & enemyDiagonalPieces) |
+		(RookAttacks(ourKingSquare, allOccupiedSquares) & enemyStraightPieces);
+	
+	//technically more than 1 can give check to us, read more to find out how that is handled.
+	
+	//we need this because or else it is possible the king ends up going to a square that a naive
+	//library may think is legal and valid, but is infact illegal, because this is NOT a naive library
+	//this is a PRO GAMER CHESS LIBRARY
 	auto bitBoardWithoutOurKing = allOccupiedSquares & ~(1ULL << ourKingSquare);
 	auto targetSquares = KingAttacks[ourKingSquare] & ~ourPieces;
 	
 	while (targetSquares != 0)
 	{
 		auto to = PopLowestSquare(targetSquares);
-		if (!IsSquareAttacked(board, to, enemyColour, bitBoardWithoutOurKing))
+		if (!IsSquareAttacked(board, to, enemyColour, bitBoardWithoutOurKing))	//check first if where we end up is itself somewhere safe or not
 		{
 			list.Add({as<OneByteData>(ourKingSquare), as<OneByteData>(to), MoveType::normal, PieceType::knight});	// since this is a king move, it doesn't really matter
 			// what the promotion piece is, not like the king can promote as far as I am aware... unless 😳
@@ -92,6 +178,132 @@ void GenerateLegalMoves(const Board& board, MoveList& list)
 		}
 	}
 	
-	// TODO: implement the move gen of other pieces and also handle pins and such.
+	BitBoard checkMask;
 	
+	auto howManyPiecesGivingUsCheck = std::popcount(whoIsGivingCheckToUs);
+	
+	switch (howManyPiecesGivingUsCheck)
+	{
+		case 0:
+		{
+			checkMask = ~0ULL;
+			break;
+		}
+		case 1:
+		{
+			checkMask = Between[ourKingSquare][std::countr_zero(whoIsGivingCheckToUs)] | whoIsGivingCheckToUs;
+			break;
+		}
+		case 2:
+		{
+			return;	//if this was the case then only king moves matter, hence we return early.
+		}
+	}
+	
+	//	TODO: IMPLEMENT CASTLING
+		
+	BitBoard pinnedMask = 0;
+	auto PiecesPinningUs =
+		(BishopAttacks(ourKingSquare, 0) & enemyDiagonalPieces) |
+		(RookAttacks(ourKingSquare, 0) & enemyStraightPieces);
+	
+	while (PiecesPinningUs != 0)
+	{
+		int sniperSquare = PopLowestSquare(PiecesPinningUs);
+		BitBoard blockers = Between[ourKingSquare][sniperSquare] & allOccupiedSquares;
+
+		if (std::popcount(blockers) == 1)
+			pinnedMask |= blockers & ourPieces;    // adds nothing if the blocker is of the enemy
+	}
+	
+	//note that a pinned knight can never move, so hence we are doing it right away here.
+	auto knightsTarget = ourKnights & ~pinnedMask;
+	
+	while (knightsTarget)
+	{
+		auto from = PopLowestSquare(knightsTarget);
+		auto targets = KnightAttacks[from];
+		
+		AddMoves(list, from, targets);
+	}
+	
+	//for bishops and queens
+	while (ourDiagonalPieces != 0)
+	{
+		auto from = PopLowestSquare(ourDiagonalPieces);
+		auto targets = BishopAttacks(from, allOccupiedSquares) & ~ourPieces & checkMask;
+		
+		if(pinnedMask & (1ULL << from))
+			targets &= Line[ourKingSquare][from];
+		
+		AddMoves(list, from, targets);
+	}
+	
+	//for rooks and queens
+	while (ourStraightPieces != 0)
+	{
+		auto from = PopLowestSquare(ourStraightPieces);
+		auto targets = RookAttacks(from, allOccupiedSquares) & ~ourPieces & checkMask;
+		
+		if(pinnedMask & (1ULL << from))
+			targets &= Line[ourKingSquare][from];
+		
+		AddMoves(list, from, targets);
+	}
+	
+	// now for the complicated ahh stuff, PAWNS
+
+	const int forward = (ourColour == Colour::white) ? 8 : -8;
+	auto empty = ~allOccupiedSquares;
+	
+	BitBoard singlePush, doublePush, towardA, towardH;
+	
+	if (ourColour == Colour::white) 
+	{
+		singlePush = (ourPawns << 8) & empty;
+		doublePush = ((singlePush & RANK_3) << 8) & empty;
+		towardA = ((ourPawns & ~FILE_A) << 7) & enemyPieces;
+		towardH = ((ourPawns & ~FILE_H) << 9) & enemyPieces;
+	}
+	else
+	{
+		singlePush = (ourPawns >> 8) & empty;
+		doublePush = ((singlePush & RANK_6) >> 8) & empty;
+		towardA = ((ourPawns & ~FILE_A) >> 7) & enemyPieces;
+		towardH = ((ourPawns & ~FILE_H) >> 9) & enemyPieces;
+	}
+	
+	AddPawnMoves(list, singlePush & checkMask, forward, MoveType::normal, pinnedMask, ourKingSquare);
+	AddPawnMoves(list, doublePush & checkMask, 2 * forward, MoveType::doublePush, pinnedMask, ourKingSquare);
+	AddPawnMoves(list, towardA & checkMask, (ourColour == Colour::white) ? 7: -9, MoveType::normal, pinnedMask, ourKingSquare);
+	AddPawnMoves(list, towardH & checkMask, (ourColour == Colour::white) ? 9: -7, MoveType::normal, pinnedMask, ourKingSquare);
+	
+	
+	// EN PASSANT
+	if (board.enPassantSquare != -1)
+	{
+		const OneByteData enPassSquare = board.enPassantSquare;
+		const int captured = enPassSquare - forward;                 // the pawn being taken
+		const BitBoard capturedBit = 1ULL << captured;
+
+		// our pawns that can capture onto ep
+		BitBoard candidates = PawnAttacks[as<int>(enemyColour)][enPassSquare] & ourPawns;
+
+		while (candidates)
+		{
+			const int from = PopLowestSquare(candidates);
+			
+			auto after = (allOccupiedSquares & ~(1ULL << from) & ~capturedBit) | (1ULL << enPassSquare);
+			
+			bool ourKingInDanger = (PawnAttacks[as<int>(ourColour)][ourKingSquare] & enemyPawns & ~capturedBit) |
+			(KnightAttacks[ourKingSquare] & enemyKnights) |
+			(BishopAttacks(ourKingSquare, after) & enemyDiagonalPieces) |
+			(RookAttacks(ourKingSquare, after) & enemyStraightPieces);
+			
+			if (!ourKingInDanger)
+			{
+				list.Add({as<OneByteData>(from), as<OneByteData>(enPassSquare), MoveType::enPassant, PieceType::knight});
+			}
+		}
+	}
 }

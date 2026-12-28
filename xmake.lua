@@ -4,6 +4,7 @@
 add_rules("mode.debug", "mode.release")
 set_languages("c++20")
 set_warnings("all")
+set_policy("build.optimization.lto", true)
 add_requires("gtest", {configs = {main = true}})
 
 target("core")

@@ -3,7 +3,7 @@
 #include "board.hpp"
 #include "move.hpp"
 #include "movegen.hpp"
-#include <gtest/gtest.h>
+#include "gtest/gtest.h"
 #include <bit>
 #include <initializer_list>
 
