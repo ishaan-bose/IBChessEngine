@@ -88,25 +88,14 @@ static bool PinAllows(int from, int to, BitBoard pinned, int kingSquare)
 static void AddPawnMoves(MoveList& list, BitBoard targets, int offset, MoveType type,
                          BitBoard pinnedMask, int kingSquare)
 {
-    // promotions = the targets on RANK_1 or RANK_8
-    // remove those from targets
-
-    // for each "to" left in targets:
-    //     from = to - offset
-    //     if PinAllows: add one move of "type"
-
-    // for each "to" in promotions:
-    //     from = to - offset
-    //     if PinAllows: add four moves, type promotion (queen, rook, bishop, knight)
-	
-	auto promotions = RANK_1 | RANK_8;
+	auto promotions = targets & (RANK_1 | RANK_8);
 	targets = targets & ~promotions;
 	
 	while (targets != 0)
 	{
 		auto to = PopLowestSquare(targets);
 		auto from = to - offset;
-		if (PinAllows(from, to, pinnedMask, kingSquare))
+		if (!PinAllows(from, to, pinnedMask, kingSquare))
 		{
 			list.Add({as<OneByteData>(from), as<OneByteData>(to), type, PieceType::knight});
 			// again, it DOESN'T MATTER WHAT TYPE OF PROMOTION IT IS.
@@ -115,15 +104,15 @@ static void AddPawnMoves(MoveList& list, BitBoard targets, int offset, MoveType 
 	
 	while (promotions != 0)
 	{
-		auto to = PopLowestSquare(targets);
+		auto to = PopLowestSquare(promotions);
 		auto from = to - offset;
 		if (PinAllows(from, to, pinnedMask, kingSquare))
 		{
 			//FINALLY IT MATTERS PROMOTION TYPE
-			list.Add({as<OneByteData>(from), as<OneByteData>(to), type, PieceType::knight});
-			list.Add({as<OneByteData>(from), as<OneByteData>(to), type, PieceType::bishop});
-			list.Add({as<OneByteData>(from), as<OneByteData>(to), type, PieceType::rook});
-			list.Add({as<OneByteData>(from), as<OneByteData>(to), type, PieceType::queen});
+			list.Add({as<OneByteData>(from), as<OneByteData>(to), MoveType::promotion, PieceType::knight});
+			list.Add({as<OneByteData>(from), as<OneByteData>(to), MoveType::promotion, PieceType::bishop});
+			list.Add({as<OneByteData>(from), as<OneByteData>(to), MoveType::promotion, PieceType::rook});
+			list.Add({as<OneByteData>(from), as<OneByteData>(to), MoveType::promotion, PieceType::queen});
 		}
 	}
 }
@@ -222,7 +211,7 @@ void GenerateLegalMoves(const Board& board, MoveList& list)
 	while (knightsTarget)
 	{
 		auto from = PopLowestSquare(knightsTarget);
-		auto targets = KnightAttacks[from];
+		auto targets = KnightAttacks[from] & ~ourPieces & checkMask;
 		
 		AddMoves(list, from, targets);
 	}
@@ -269,8 +258,8 @@ void GenerateLegalMoves(const Board& board, MoveList& list)
 	{
 		singlePush = (ourPawns >> 8) & empty;
 		doublePush = ((singlePush & RANK_6) >> 8) & empty;
-		towardA = ((ourPawns & ~FILE_A) >> 7) & enemyPieces;
-		towardH = ((ourPawns & ~FILE_H) >> 9) & enemyPieces;
+		towardA = ((ourPawns & ~FILE_A) >> 9) & enemyPieces;
+		towardH = ((ourPawns & ~FILE_H) >> 7) & enemyPieces;
 	}
 	
 	AddPawnMoves(list, singlePush & checkMask, forward, MoveType::normal, pinnedMask, ourKingSquare);

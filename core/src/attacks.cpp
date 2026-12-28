@@ -252,8 +252,8 @@ void InitSlidingAttacks()
 	{
 		for (int b = 0; b < 64; b++) 
 		{
-			BitBoard bitA;
-			BitBoard bitB;
+			BitBoard bitA = 0;
+			BitBoard bitB = 0;
 			SetBit(bitB, b);
 			SetBit(bitA, a);
 			
