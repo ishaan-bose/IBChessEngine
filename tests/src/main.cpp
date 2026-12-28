@@ -5,9 +5,13 @@
 #include "movegen.hpp"
 #include "gtest/gtest.h"
 #include <bit>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <iomanip>
+#include <iostream>
+#include <string_view>
 
 Board StartingBoard()
 {
@@ -387,7 +391,21 @@ void ExpectPerft(const char* fen, std::initializer_list<std::uint64_t> expected)
 	int depth = 1;
 	for (std::uint64_t nodes : expected)
 	{
-		EXPECT_EQ(Perft(board, depth), nodes) << "depth " << depth << " of " << fen;
+		auto start = std::chrono::steady_clock::now();
+		std::uint64_t found = Perft(board, depth);
+		std::chrono::duration<double> seconds = std::chrono::steady_clock::now() - start;
+
+		EXPECT_EQ(found, nodes) << "depth " << depth << " of " << fen;
+
+		std::cout << "  depth " << depth << ": " << std::setw(10) << found << " nodes, "
+			<< std::fixed << std::setprecision(3) << seconds.count() << " s";
+		// the small depths finish too fast for the speed to mean anything
+		if (found >= 1000000)
+		{
+			std::cout << ", " << std::setprecision(1) << found / seconds.count() / 1e6 << " million nodes/s";
+		}
+		std::cout << '\n';
+
 		depth++;
 	}
 }
@@ -399,12 +417,12 @@ TEST(Perft, DepthZero)
 
 TEST(Perft, StartingPosition)
 {
-	ExpectPerft("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", {20, 400, 8902, 197281});
+	ExpectPerft("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", {20, 400, 8902, 197281, 4865609, 119060324, 3195901860});
 }
 
 TEST(Perft, Kiwipete)
 {
-	ExpectPerft("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", {48, 2039, 97862});
+	ExpectPerft("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", {48, 2039, 97862, 4085603, 193690690, 8031647685});
 }
 
 TEST(Perft, EnPassantEndgame)
@@ -426,5 +444,22 @@ int main(int argc, char** argv)
 {
 	testing::InitGoogleTest(&argc, argv);
 	InitSlidingAttacks();	// fills the rook and bishop tables once
+
+	// without --all only the two big perft tests run, --all runs every test
+	bool runAll = false;
+	for (int i = 1; i < argc; i++)
+	{
+		if (std::string_view(argv[i]) == "--all")
+		{
+			runAll = true;
+		}
+	}
+
+	// "*" means no --gtest_filter was given, which would otherwise be overwritten here
+	if (!runAll && GTEST_FLAG_GET(filter) == "*")
+	{
+		GTEST_FLAG_SET(filter, "Perft.StartingPosition:Perft.Kiwipete");
+	}
+
 	return RUN_ALL_TESTS();
 }
