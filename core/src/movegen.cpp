@@ -13,6 +13,18 @@ constexpr BitBoard RANK_3 = 0x0000000000FF0000ULL;
 constexpr BitBoard RANK_6 = 0x0000FF0000000000ULL;
 constexpr BitBoard RANK_8 = 0xFF00000000000000ULL;
 
+// which castling rights SURVIVE when this square is moved from or to
+constexpr Arr<OneByteData, 64> CASTLING_MASK = {
+//   a   b   c   d   e   f   g   h
+    0b1101, 0b1111, 0b1111, 0b1111, 0b1100, 0b1111, 0b1111, 0b1110,   // rank 1
+    0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111,   // rank 2
+    0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111,   // rank 3
+    0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111,   // rank 4
+    0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111,   // rank 5
+    0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111,   // rank 6
+    0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111,   // rank 7
+    0b0111, 0b1111, 0b1111, 0b1111, 0b0011, 0b1111, 0b1111, 0b1011,   // rank 8
+};
 
 
 BitBoard Occupancy(const Board& board, Colour colour)
@@ -85,7 +97,8 @@ static bool PinAllows(int from, int to, BitBoard pinned, int kingSquare)
 	return TestBit(Line[kingSquare][from], to);
 }
 
-static void AddPawnMoves(MoveList& list, BitBoard targets, int offset, MoveType type,
+//this too compiler-san
+static inline void AddPawnMoves(MoveList& list, BitBoard targets, int offset, MoveType type,
                          BitBoard pinnedMask, int kingSquare)
 {
 	auto promotions = targets & (RANK_1 | RANK_8);
@@ -330,4 +343,73 @@ void GenerateLegalMoves(const Board& board, MoveList& list)
 			}
 		}
 	}
+}
+
+void MakeMove(Board& board, Move move)
+{
+    	
+	auto ourColour = board.WhoToMove;
+	auto enemyColour = (ourColour == Colour::white) ? Colour::black : Colour::white;
+	const int forward = (ourColour == Colour::white) ? 8 : -8;
+	
+	auto& enemy = board.pieces[as<int>(enemyColour)];
+	auto& ours = board.pieces[as<int>(ourColour)];
+	
+	BitBoard fromBit = 1ULL << move.from;
+	BitBoard toBit = 1ULL << move.to;
+	
+	int moving;
+	for (moving = 0; moving < 6; moving++)
+	{
+		if(ours[moving] & fromBit)
+			break;
+	}
+
+	bool isCapture = false;
+	
+	for (int i = 0; i < 6; i++)
+	{
+		if(enemy[i] & toBit)
+		{
+			enemy[i] &= ~toBit;
+			isCapture = true;
+			break;
+		}
+	}
+
+    ours[moving] ^= fromBit | toBit;   // flips from 1->0 and to 0->1
+
+	
+	switch (move.type)
+	{
+        case MoveType::enPassant:
+		{
+			enemy[as<int>(PieceType::pawn)] &= ~(1ULL << (move.to - forward));
+			break;
+		}
+        case MoveType::castling:
+		{
+			// (kingside if move.to > move.from)
+			auto rookFrom = (move.to > move.from) ? move.to + 1 : move.to - 2 ;
+			auto rookTo = (move.to > move.from) ? move.to - 1 : move.to + 1 ;
+			ours[as<int>(PieceType::rook)] &= ~(1ULL << rookFrom);
+			ours[as<int>(PieceType::rook)] |= 1ULL << rookTo;
+			break;
+		}
+        case MoveType::promotion:
+		{
+			ours[as<int>(PieceType::pawn)] &= ~toBit;
+			ours[as<int>(move.promotionPiece)] |= toBit;
+			break;
+		}
+	}
+
+    board.castlingRights &= CASTLING_MASK[move.from] & CASTLING_MASK[move.to];
+	
+	board.enPassantSquare = (move.type == MoveType::doublePush) ? as<OneByteSignedData>(move.to - forward) : -1;
+	
+	board.halfMoveClock = (moving == as<int>(PieceType::pawn) || isCapture) ? 0 : board.halfMoveClock + 1;
+	board.fullMoveNumber += (ourColour == Colour::black) ? 1 : 0;
+
+	board.WhoToMove = enemyColour;
 }
