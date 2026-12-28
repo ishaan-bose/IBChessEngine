@@ -5,6 +5,8 @@
 #include "movegen.hpp"
 #include "gtest/gtest.h"
 #include <bit>
+#include <cstddef>
+#include <cstdint>
 #include <initializer_list>
 
 Board StartingBoard()
@@ -374,6 +376,50 @@ TEST(Movegen, BlockedRook)
 
 	EXPECT_TRUE(IsSquareAttacked(board, GetSquare(3, 0), Colour::white, occupied));		// the blocker
 	EXPECT_FALSE(IsSquareAttacked(board, GetSquare(4, 0), Colour::white, occupied));	// behind it
+}
+
+// perft counts every position after "depth" moves. the expected numbers are the published ones,
+// so a wrong number means a bug in GenerateLegalMoves or MakeMove
+void ExpectPerft(const char* fen, std::initializer_list<std::uint64_t> expected)
+{
+	Board board = BoardFromFen(fen);
+
+	int depth = 1;
+	for (std::uint64_t nodes : expected)
+	{
+		EXPECT_EQ(Perft(board, depth), nodes) << "depth " << depth << " of " << fen;
+		depth++;
+	}
+}
+
+TEST(Perft, DepthZero)
+{
+	EXPECT_EQ(Perft(StartingBoard(), 0), 1u);
+}
+
+TEST(Perft, StartingPosition)
+{
+	ExpectPerft("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", {20, 400, 8902, 197281});
+}
+
+TEST(Perft, Kiwipete)
+{
+	ExpectPerft("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", {48, 2039, 97862});
+}
+
+TEST(Perft, EnPassantEndgame)
+{
+	ExpectPerft("8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1", {14, 191, 2812, 43238});
+}
+
+TEST(Perft, PromotionsAndCastling)
+{
+	ExpectPerft("r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1", {6, 264, 9467});
+}
+
+TEST(Perft, PromotionWithCheck)
+{
+	ExpectPerft("rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8", {44, 1486, 62379});
 }
 
 int main(int argc, char** argv)

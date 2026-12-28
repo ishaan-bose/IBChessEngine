@@ -3,6 +3,7 @@
 #include "board.hpp"
 #include "move.hpp"
 #include <bit>
+#include <cstdint>
 
 #define as static_cast
 
@@ -412,4 +413,30 @@ void MakeMove(Board& board, Move move)
 	board.fullMoveNumber += (ourColour == Colour::black) ? 1 : 0;
 
 	board.WhoToMove = enemyColour;
+}
+
+std::uint64_t Perft(const Board& board, int depth)
+{
+	if (depth == 0)
+	{
+		return 1;
+	}
+	
+	MoveList list;
+	GenerateLegalMoves(board, list);
+	
+	if (depth == 1)
+	{
+		return list.count;
+	}
+	
+	std::uint64_t total = 0;
+	for (const Move& move : list)
+	{
+		Board copy = board;
+		MakeMove(copy, move);
+		total += Perft(copy, depth - 1);
+	}
+	
+	return total;
 }
