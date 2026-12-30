@@ -2,15 +2,16 @@
 
 ## what it is
 
-this is my very own personal chess engine that I am creating from scratch
+this is my very own personal chess engine that I am creating from scratch.
+I hope its powerful enough
 
 ## why I am doing this
 
-I hope its powerful enough, and it is both a fun project to pass time and also a learning project
+and it is both a fun project to pass time and also a learning project
 for learning multiple things across common development workflows, computer science, algorithms, math,
 general purpose coding, optimizations, etc. I think this project captures it perfectly. it teaches also a lot.
-I aim to have it atleast strong enough to beat all grandmasters, or atleast a later version of it, and also hopefully
-like compete with early versions of strong known chess engines such as stockfish.
+I aim to have it atleast strong enough to beat all grandmasters, and also hopefully
+like compete with early versions of strong known chess engines such as stockfish, or atleast a later version of it.
 
 this project is going to be part of a series of projects that I have already or will make for
 improving my knowledge and fulfilling my curiosity. Some other ones include a starter project for
