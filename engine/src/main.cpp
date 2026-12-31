@@ -1,35 +1,28 @@
 #include "SmallButUsefulHelpers.hpp"
 #include "attacks.hpp"
 #include "board.hpp"
+#include "move.hpp"
+#include "movegen.hpp"
+#include "nnue.hpp"
+#include <chrono>
 #include <iostream>
 #include <sstream>
 #include <string>
-
+#include <fstream>
 
 int main()
-{
-	// InitSlidingAttacks()
-	// board = start position
-	//
-	// while a line can be read:
-	//     take the first word
-	//     "uci"        -> id lines, uciok
-	//     "isready"    -> readyok
-	//     "ucinewgame" -> reset the board
-	//     "position"   -> build the board
-	//                       startpos: use the start FEN
-	//                       fen: join the next six words
-	//                       then, for each word after "moves": match and apply
-	//     "go"         -> print bestmove + first legal move
-	//                       (no legal moves: bestmove 0000)
-	//     "quit"       -> leave the loop
-	
+{	
 	std::string line;
 	
 	InitSlidingAttacks();
-	auto board = BoardFromFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
 	
-	Move firstLegalMove = {0};
+	if (!LoadEmbeddedNetwork())
+	{
+		std::cerr << "could not load the network" << std::endl;
+		return 1;
+	}	
+	
+	auto board = BoardFromFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
 	
 	while (std::getline(std::cin, line))
 	{
@@ -61,7 +54,7 @@ int main()
 				for (int i = 0; i < 6; i++)
 				{
 					words >> part;
-					fen += part + " ";      // += adds on; = would overwrite
+					fen += part + " ";
 				}
 				board = BoardFromFen(fen);
 			}
@@ -71,7 +64,7 @@ int main()
 			}
 
 			std::string moveString;
-			words >> moveString;            // throws away the word "moves"
+			words >> moveString;
 			while (words >> moveString)
 			{
 				MakeMoveFromString(board, moveString);
