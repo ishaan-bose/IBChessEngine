@@ -53,3 +53,6 @@ void PutPiece(Board& board, Colour colour, PieceType type, int square);
 void PrintBoard(const Board& board);
 
 Board BoardFromFen(const std::string& fen);
+
+// not needed rn i think
+/*Board FlipBoard(const Board& board); */

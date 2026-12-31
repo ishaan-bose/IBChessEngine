@@ -143,3 +143,31 @@ Board BoardFromFen(const std::string& fen)
 	
 	return board;
 }
+
+//not needed rn I think
+
+// board.cpp
+/*
+Board FlipBoard(const Board& board)
+{
+	Board flipped = board;   // copies the move counters too
+
+	// flip top to bottom AND swap colours, in one go
+	for (int type = 0; type < 6; type++)
+	{
+		flipped.pieces[0][type] = __builtin_bswap64(board.pieces[1][type]);
+		flipped.pieces[1][type] = __builtin_bswap64(board.pieces[0][type]);
+	}
+
+	// bits 0,1 are White's rights, bits 2,3 are Black's: swap the pairs
+	flipped.castlingRights = static_cast<OneByteData>(
+		((board.castlingRights & 0b0011) << 2) | (board.castlingRights >> 2));
+
+	if (board.enPassantSquare != -1)
+		flipped.enPassantSquare = static_cast<OneByteSignedData>(board.enPassantSquare ^ 56);
+
+	flipped.WhoToMove = (board.WhoToMove == Colour::white) ? Colour::black : Colour::white;
+
+	return flipped;
+}
+*/
