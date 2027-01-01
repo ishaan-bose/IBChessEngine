@@ -14,8 +14,6 @@ void PutPiece(Board& board, Colour colour, PieceType type, int square)
 
 void PrintBoard(const Board &board)
 {
-	using enum PieceType;
-	
 	for (int i = 7; i >= 0; i--)
 	{
 		std::cout << RowToRank(i) << ' ';
@@ -24,12 +22,9 @@ void PrintBoard(const Board &board)
 			char symbol = '.';	// stays a dot if no piece is found on this square
 			for (auto colour : {Colour::white, Colour::black})
 			{
-				for (auto piece : {pawn, knight, bishop, rook, queen, king})
+				if (auto piece = PieceOn(board, colour, GetSquare(i, j)))
 				{
-					if (TestBit(board.pieces[as<size_t>(colour)][as<size_t>(piece)], GetSquare(i, j)))
-					{
-						symbol = PieceEnumToChar(piece, colour);
-					}
+					symbol = PieceEnumToChar(*piece, colour);
 				}
 			}
 			std::cout << symbol << ' ';

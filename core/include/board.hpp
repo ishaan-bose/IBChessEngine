@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -46,6 +47,24 @@ struct Board
 	OneByteData halfMoveClock = 0;
 	TwoByteData fullMoveNumber = 1;
 };
+
+// which piece of this colour stands on the square, empty if there is none
+inline std::optional<PieceType> PieceOn(const Board& board, Colour colour, int square)
+{
+	const auto& pieces = board.pieces[static_cast<std::size_t>(colour)];
+	const BitBoard squareBit = 1ULL << square;
+
+	using enum PieceType;
+	for (auto piece : {pawn, knight, bishop, rook, queen, king})
+	{
+		if (pieces[static_cast<std::size_t>(piece)] & squareBit)
+		{
+			return piece;
+		}
+	}
+
+	return std::nullopt;
+}
 
 
 

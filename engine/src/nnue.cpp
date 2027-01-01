@@ -178,27 +178,15 @@ void UpdateAccumulators(const Board& before, Move move, Accumulators& accs)
 	auto ourColour = before.WhoToMove;
 	auto enemyColour = (before.WhoToMove == Colour::white) ? Colour::black : Colour::white;
 	
-	PieceType moving;
-	
-	for (auto pieceType : {PieceType::knight, PieceType::pawn, PieceType::queen, PieceType::rook, PieceType::king, PieceType::bishop})
-	{
-		if(TestBit(before.pieces[as<int>(ourColour)][as<int>(pieceType)], move.from))
-		{
-			moving = pieceType;
-			break;
-		}
-	}
+	// there is always a piece of ours on move.from
+	const PieceType moving = *PieceOn(before, ourColour, move.from);
 	
 	RemoveFeature(accs, ourColour, moving, move.from);
 	
 	//remove enemy piece if it was a normal capture
-	for (auto pieceType : {PieceType::knight, PieceType::pawn, PieceType::queen, PieceType::rook, PieceType::king, PieceType::bishop})
+	if (auto captured = PieceOn(before, enemyColour, move.to))
 	{
-		if(TestBit(before.pieces[as<int>(enemyColour)][as<int>(pieceType)], move.to))
-		{
-			RemoveFeature(accs, enemyColour, pieceType, move.to);
-			break;
-		}
+		RemoveFeature(accs, enemyColour, *captured, move.to);
 	}
 	
 	AddFeature(accs, ourColour, (move.type == MoveType::promotion) ? move.promotionPiece : moving, move.to);

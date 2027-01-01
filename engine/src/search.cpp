@@ -7,8 +7,58 @@
 #include <limits.h>
 #include <algorithm>
 #include <limits>
+#include <optional>
 
 #define as static_cast
+
+static int ScoreMove(const Board& board, Move move)
+{
+	if (move.type == MoveType::enPassant)
+		return 10;
+	
+	auto ourColour = board.WhoToMove;
+	auto enemyColour = (ourColour == Colour::white) ? Colour::black : Colour::white;
+	const int attacker = as<int>(*PieceOn(board, ourColour, move.from));
+	
+	for (auto victim : {PieceType::pawn, PieceType::knight, PieceType::bishop, PieceType::rook, PieceType::queen, PieceType::king})
+	{
+		if (TestBit(board.pieces[as<int>(enemyColour)][as<int>(victim)], move.to))
+		{
+			return 10 * (as<int>(victim) + 1) - attacker;
+		}
+	}
+	
+	return 0;
+}
+
+static void ScoreMoves(const Board& board, const MoveList& list, Arr<int, 256>& scores)
+{
+    // scores[i] = ScoreMove(board, list.moves[i]) for i < list.count
+	for (int i = 0; i < list.count; i++)
+	{
+		scores[i] = ScoreMove(board, list.moves[i]);
+	}
+}
+
+//literally just selection sort.
+// this could be the priority queues kinda thing as well, it effectively is the same thing
+// but not implementing it how that is usually implemented because most of the time its going to be around
+// ~35 moves per position on average and not worth it for such a small number
+static Move PickMove(MoveList& list, Arr<int, 256>& scores, int start)
+{
+    // swaps the best scoring move in [start, count) into position start
+	int best = start;
+	for (int i = start + 1; i < list.count; i++)
+	{
+		if (scores[i] > scores[best])
+			best = i;
+	}
+	
+	std::swap(list.moves[start], list.moves[best]);
+	std::swap(scores[start], scores[best]);
+	
+	return list.moves[start];
+}
 
 bool InCheck(const Board& board)
 {
@@ -33,6 +83,8 @@ int MiniMaxAlphaBeta(const Board& board, int depth, int alpha, int beta, bool ma
 	
 	MoveList listOfMoves;
 	GenerateLegalMoves(board, listOfMoves);
+	Arr<int, 256> scores;
+	ScoreMoves(board, listOfMoves, scores);
 	
 	if (listOfMoves.count == 0)
 	{
@@ -45,8 +97,10 @@ int MiniMaxAlphaBeta(const Board& board, int depth, int alpha, int beta, bool ma
 	if (maximizingPlayer)
 	{
 		int maxEval = std::numeric_limits<int>::lowest();	// technically supposed to be -inf but this is more than good enough
-		for (auto move : listOfMoves)
+		for (int i = 0; i < listOfMoves.count; i++)
 		{
+			PickMove(listOfMoves, scores, i);
+			auto move = listOfMoves.moves[i];
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, move);
 			auto childAccs = accs; 
@@ -63,8 +117,10 @@ int MiniMaxAlphaBeta(const Board& board, int depth, int alpha, int beta, bool ma
 	else
 	{
 		int minEval = std::numeric_limits<int>::max();	// technically supposed to be -inf but this is more than good enough
-		for (auto move : listOfMoves)
+		for (int i = 0; i < listOfMoves.count; i++)
 		{
+			PickMove(listOfMoves, scores, i);
+			auto move = listOfMoves.moves[i];
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, move);
 			auto childAccs = accs; 
@@ -84,6 +140,8 @@ Move FindBestMove(const Board& board, int depth)
 {
 	MoveList listOfMoves;
 	GenerateLegalMoves(board, listOfMoves);
+	Arr<int, 256> scores;
+	ScoreMoves(board, listOfMoves, scores);
 	
 	Move bestMove;
 	Accumulators rootAccs;
@@ -97,8 +155,10 @@ Move FindBestMove(const Board& board, int depth)
 	if (board.WhoToMove == Colour::white)
 	{
 		int maxEval = std::numeric_limits<int>::lowest();
-		for (auto currentMove : listOfMoves)
+		for (int i = 0; i < listOfMoves.count; i++)
 		{
+			PickMove(listOfMoves, scores, i);
+			auto currentMove = listOfMoves.moves[i];
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, currentMove);
 			auto childAccs = rootAccs;
@@ -116,8 +176,10 @@ Move FindBestMove(const Board& board, int depth)
 	else // black to play, some stuff is flipped.
 	{
 		int minEval = std::numeric_limits<int>::max();
-		for (auto currentMove : listOfMoves)
+		for (int i = 0; i < listOfMoves.count; i++)
 		{
+			PickMove(listOfMoves, scores, i);
+			auto currentMove = listOfMoves.moves[i];
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, currentMove);
 			auto childAccs = rootAccs;
@@ -167,6 +229,8 @@ int Quiescence(const Board& board, int alpha, int beta, bool maximizingPlayer, i
 	
 	MoveList listOfMoves;
 	GenerateLegalMoves(board, listOfMoves);
+	Arr<int, 256> scores;
+	ScoreMoves(board, listOfMoves, scores);
 	
 	// no depth stuff for quiescence
 	
@@ -178,8 +242,10 @@ int Quiescence(const Board& board, int alpha, int beta, bool maximizingPlayer, i
 	if (maximizingPlayer)
 	{
 		int maxEval = (inCheck) ? -MATE : standPat;	//standpat used instead of the lowest
-		for (auto move : listOfMoves)
+		for (int i = 0; i < listOfMoves.count; i++)
 		{
+			PickMove(listOfMoves, scores, i);
+			auto move = listOfMoves.moves[i];
 			if(!(TestBit(enemyOccupancy, move.to) || move.type == MoveType::enPassant) && !inCheck)
 				continue;
 			auto copyOfBoard = board;
@@ -198,8 +264,10 @@ int Quiescence(const Board& board, int alpha, int beta, bool maximizingPlayer, i
 	else
 	{
 		int minEval = (inCheck) ?  MATE : standPat; //standpat used instead of the max
-		for (auto move : listOfMoves)
+		for (int i = 0; i < listOfMoves.count; i++)
 		{
+			PickMove(listOfMoves, scores, i);
+			auto move = listOfMoves.moves[i];
 			if(!(TestBit(enemyOccupancy, move.to) || move.type == MoveType::enPassant) && !inCheck)
 				continue;
 			auto copyOfBoard = board;
@@ -216,3 +284,4 @@ int Quiescence(const Board& board, int alpha, int beta, bool maximizingPlayer, i
 		return minEval;
 	}
 }
+

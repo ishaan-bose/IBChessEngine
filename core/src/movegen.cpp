@@ -359,23 +359,15 @@ void MakeMove(Board& board, Move move)
 	BitBoard fromBit = 1ULL << move.from;
 	BitBoard toBit = 1ULL << move.to;
 	
-	int moving;
-	for (moving = 0; moving < 6; moving++)
-	{
-		if(ours[moving] & fromBit)
-			break;
-	}
+	// there is always a piece of ours on move.from
+	const int moving = as<int>(*PieceOn(board, ourColour, move.from));
 
-	bool isCapture = false;
+	const auto captured = PieceOn(board, enemyColour, move.to);
+	const bool isCapture = captured.has_value();
 	
-	for (int i = 0; i < 6; i++)
+	if (isCapture)
 	{
-		if(enemy[i] & toBit)
-		{
-			enemy[i] &= ~toBit;
-			isCapture = true;
-			break;
-		}
+		enemy[as<int>(*captured)] &= ~toBit;
 	}
 
     ours[moving] ^= fromBit | toBit;   // flips from 1->0 and to 0->1
