@@ -14,3 +14,8 @@ Move FindBestMove(const Board& board, int maxDepth, TimeLimit limit);
 bool InCheck(const Board& board);
 
 int Quiescence(const Board& board, int alpha, int beta, bool maximizingPlayer, int ply, const Accumulators& accs);
+
+
+void RequestStop();
+void ClearStop();
+bool StopRequested();

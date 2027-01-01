@@ -11,6 +11,7 @@
 #include <limits>
 #include <optional>
 #include <ostream>
+#include <atomic>
 
 #define as static_cast
 
@@ -21,12 +22,18 @@ static bool stopped = false;         // set once that moment has passed
 static std::uint64_t nodes = 0;      // positions visited so far
 static int rootDepth = 0;            // depth of the current iteration
 
+static std::atomic<bool> stopRequested = false;   // set by main
+
+void RequestStop() { stopRequested = true; }
+void ClearStop()   { stopRequested = false; }
+bool StopRequested() { return stopRequested; }
+
 static void CheckTime()
 {
     nodes++;
 
-    if (rootDepth > 1 && nodes % 2048 == 0 && Clock::now() >= deadline)
-        stopped = true;
+    if (rootDepth > 1 && nodes % 2048 == 0 && (stopRequested || Clock::now() >= deadline))
+		stopped = true;
 }
 
 static int ScoreMove(const Board& board, Move move)

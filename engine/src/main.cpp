@@ -8,6 +8,9 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <thread>
+#include <chrono>
+
 
 int main()
 {	
@@ -22,6 +25,14 @@ int main()
 	}	
 	
 	auto board = BoardFromFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+	
+	std::thread searchThread;
+
+	auto stopSearch = [&]
+	{
+		RequestStop();
+		if (searchThread.joinable()) searchThread.join();
+	};
 	
 	while (std::getline(std::cin, line))
 	{
@@ -78,6 +89,8 @@ int main()
 			int wtime = 0, btime = 0, winc = 0, binc = 0;
 			int movestogo = 0, depth = 0, movetime = 0;
 			std::string word;
+			
+			bool infinite = false;
 
 			while (words >> word)
 			{
@@ -88,6 +101,7 @@ int main()
 				else if (word == "movestogo") words >> movestogo;
 				else if (word == "depth")     words >> depth;
 				else if (word == "movetime")  words >> movetime;
+				else if (word == "infinite") infinite = true;
 			}
 
 			const bool white = board.WhoToMove == Colour::white;
@@ -106,16 +120,34 @@ int main()
 				if (wtime == 0 && btime == 0 && movetime == 0)
 					limit = {noLimit, noLimit};
 			}
+			
+			if (infinite) limit = {noLimit, noLimit};
 
-			MoveList list;
-			GenerateLegalMoves(board, list);
+			stopSearch();   // end any earlier search
+			ClearStop();
 
-			if (list.count == 0)
-				std::cout << "bestmove 0000" << std::endl;
-			else
-				std::cout << "bestmove " << MoveToString(FindBestMove(board, maxDepth, limit)) << std::endl;
+			searchThread = std::thread([board, maxDepth, limit, infinite]
+			{
+				MoveList list;
+				GenerateLegalMoves(board, list);
+
+				Move best{};
+				if (list.count > 0) best = FindBestMove(board, maxDepth, limit);
+
+				// UCI: after "go infinite", answer only once told to stop
+				while (infinite && !StopRequested())
+					std::this_thread::sleep_for(std::chrono::milliseconds(5));
+
+				std::cout << "bestmove " << (list.count > 0 ? MoveToString(best) : "0000") << std::endl;
+			});
+		}
+		else if (command == "stop")
+		{
+			stopSearch();
 		}
 	}
+	
+	stopSearch();
 	
 	return 0;
 }
