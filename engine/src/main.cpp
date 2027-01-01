@@ -4,11 +4,10 @@
 #include "move.hpp"
 #include "movegen.hpp"
 #include "nnue.hpp"
-#include <chrono>
+#include "search.hpp"
 #include <iostream>
 #include <sstream>
 #include <string>
-#include <fstream>
 
 int main()
 {	
@@ -107,11 +106,9 @@ int main()
 				}
 			}
 			
-			//PLACEHOLDER CODE TO BE REPLACED BY SEARCH LATER
-			
 			MoveList list;
 			GenerateLegalMoves(board, list);
-			Move BestMove = list.moves[0];
+			Move BestMove = FindBestMove(board, 5);
 
 			if (list.count == 0)
 			{
@@ -121,8 +118,6 @@ int main()
 			{
 				std::cout << "bestmove " << MoveToString(BestMove) << std::endl;
 			}
-			
-			//PLACEHOLDER END
 		}
 	}
 	
