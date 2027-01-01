@@ -4,12 +4,30 @@
 #include "move.hpp"
 #include "movegen.hpp"
 #include "nnue.hpp"
+#include <chrono>
+#include <iostream>
 #include <limits.h>
 #include <algorithm>
 #include <limits>
 #include <optional>
+#include <ostream>
 
 #define as static_cast
+
+using Clock = std::chrono::steady_clock;
+
+static Clock::time_point deadline;   // the moment we must stop
+static bool stopped = false;         // set once that moment has passed
+static std::uint64_t nodes = 0;      // positions visited so far
+static int rootDepth = 0;            // depth of the current iteration
+
+static void CheckTime()
+{
+    nodes++;
+
+    if (rootDepth > 1 && nodes % 2048 == 0 && Clock::now() >= deadline)
+        stopped = true;
+}
 
 static int ScoreMove(const Board& board, Move move)
 {
@@ -78,6 +96,9 @@ bool InCheck(const Board& board)
 // code is also taken from his video and made suited to C++ and my engine
 int MiniMaxAlphaBeta(const Board& board, int depth, int alpha, int beta, bool maximizingPlayer, int ply, const Accumulators& accs)
 {
+	CheckTime();
+	if (stopped) return 0;
+	
 	if (depth == 0)
 		return Quiescence(board, alpha, beta, maximizingPlayer, ply, accs);
 	
@@ -136,14 +157,34 @@ int MiniMaxAlphaBeta(const Board& board, int depth, int alpha, int beta, bool ma
 	}
 }
 
-Move FindBestMove(const Board& board, int depth)
+
+// almost the same as the FindBestMove from the previous commits, just a small tweak to search the previous best if it existed
+// we then search the previous best first before other things because statistically that is still probably the best one
+// and even if not, it helps do pruning of branches tremendously.
+static Move SearchRoot(const Board& board, int depth, std::optional<Move> previousBest)
 {
 	MoveList listOfMoves;
 	GenerateLegalMoves(board, listOfMoves);
 	Arr<int, 256> scores;
 	ScoreMoves(board, listOfMoves, scores);
 	
-	Move bestMove;
+	if (previousBest)
+	{
+		for (int i = 0; i < listOfMoves.count; i++)
+		{
+			auto move = listOfMoves.moves[i];
+			bool isSame = previousBest->from == move.from && previousBest->to == move.to
+				&& (previousBest->type == MoveType::promotion)
+				? move.promotionPiece == previousBest->promotionPiece : move.type == previousBest->type;
+			if (isSame)
+			{
+				scores[i] = 1000;
+				break;
+			}
+		}
+	}
+	
+	std::optional<Move> bestMove;
 	Accumulators rootAccs;
 	RefreshAccumulators(board, rootAccs);
 	
@@ -164,6 +205,7 @@ Move FindBestMove(const Board& board, int depth)
 			auto childAccs = rootAccs;
 			UpdateAccumulators(board, currentMove, childAccs);
 			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, maxEval, std::numeric_limits<int>::max(), false, 1, childAccs);
+			if (stopped) break;
 			if (eval > maxEval)
 			{
 				maxEval = eval;
@@ -171,7 +213,7 @@ Move FindBestMove(const Board& board, int depth)
 			}
 		}
 		
-		return bestMove;
+		return bestMove.value();
 	}
 	else // black to play, some stuff is flipped.
 	{
@@ -185,6 +227,7 @@ Move FindBestMove(const Board& board, int depth)
 			auto childAccs = rootAccs;
 			UpdateAccumulators(board, currentMove, childAccs);
 			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, std::numeric_limits<int>::lowest(), minEval, true, 1, childAccs);
+			if (stopped) break;
 			if (eval < minEval)
 			{
 				minEval = eval;
@@ -192,12 +235,59 @@ Move FindBestMove(const Board& board, int depth)
 			}
 		}
 		
-		return bestMove;
+		return bestMove.value();
 	}
+}
+
+static void PrintInfo(int depth, int score, Move best, Clock::time_point start, bool white)
+{
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count();
+
+    if (!white) score = -score;   // UCI wants the side to move's view
+
+    std::cout << "info depth " << depth;
+
+    if (std::abs(score) > MATE - 1000)
+    {
+        const int moves = (MATE - std::abs(score) + 1) / 2;
+        std::cout << " score mate " << (score > 0 ? moves : -moves);
+    }
+    else
+        std::cout << " score cp " << score;
+
+    std::cout << " nodes " << nodes
+              << " nps " << nodes * 1000 / (ms + 1)
+              << " time " << ms
+              << " pv " << MoveToString(best) << std::endl;
+}
+
+Move FindBestMove(const Board& board, int maxDepth, TimeLimit limit)
+{
+	const auto start = Clock::now();
+    deadline = start + std::chrono::milliseconds(limit.hard);
+    stopped = false;
+    nodes = 0;
+
+    std::optional<Move> bestMove;
+    for (int depth = 1; depth <= maxDepth; depth++)
+    {
+        rootDepth = depth;
+        Move result = SearchRoot(board, depth, bestMove);
+        if (stopped) break;
+        bestMove = result;
+        std::cout << "info depth " << depth << std::endl;
+		
+		if (Clock::now() - start >= std::chrono::milliseconds(limit.soft / 2))
+			break;
+    }
+    return *bestMove;
 }
 
 int Quiescence(const Board& board, int alpha, int beta, bool maximizingPlayer, int ply, const Accumulators& accs)
 {
+	CheckTime();
+	if (stopped) return 0;
+	
 	bool inCheck = InCheck(board);
 	int standPat = 0;
 	
@@ -284,4 +374,3 @@ int Quiescence(const Board& board, int alpha, int beta, bool maximizingPlayer, i
 		return minEval;
 	}
 }
-

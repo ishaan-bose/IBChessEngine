@@ -75,49 +75,45 @@ int main()
 		}
 		else if (command == "go")
 		{
-			int wtime, btime, winc, binc, depth, movetime;
-			bool isInfiniteDepth = false;
+			int wtime = 0, btime = 0, winc = 0, binc = 0;
+			int movestogo = 0, depth = 0, movetime = 0;
 			std::string word;
+
 			while (words >> word)
 			{
-				if (word == "wtime")
-				{
-					words >> wtime;
-				}
-				else if (word == "btime")
-				{
-					words >> btime;
-				}
-				else if (word == "winc")
-				{
-					words >> winc;
-				}
-				else if (word == "binc")
-				{
-					words >> binc;
-				}
-				else if (word == "depth")
-				{
-					words >> depth;
-				}
-				else if (word == "infinite")
-				{
-					isInfiniteDepth = true;
-				}
+				if      (word == "wtime")     words >> wtime;
+				else if (word == "btime")     words >> btime;
+				else if (word == "winc")      words >> winc;
+				else if (word == "binc")      words >> binc;
+				else if (word == "movestogo") words >> movestogo;
+				else if (word == "depth")     words >> depth;
+				else if (word == "movetime")  words >> movetime;
 			}
-			
+
+			const bool white = board.WhoToMove == Colour::white;
+			TimeLimit limit = ComputeTimeLimit(white ? wtime : btime,
+											   white ? winc : binc,
+											   movestogo);
+			int maxDepth = 64;
+			const int noLimit = 1'000'000;   // about 11 days
+
+			if (movetime > 0)
+				limit = {noLimit, std::max(movetime - 50, 10)};
+
+			if (depth > 0)
+			{
+				maxDepth = depth;
+				if (wtime == 0 && btime == 0 && movetime == 0)
+					limit = {noLimit, noLimit};
+			}
+
 			MoveList list;
 			GenerateLegalMoves(board, list);
-			Move BestMove = FindBestMove(board, 5);
 
 			if (list.count == 0)
-			{
 				std::cout << "bestmove 0000" << std::endl;
-			}
 			else
-			{
-				std::cout << "bestmove " << MoveToString(BestMove) << std::endl;
-			}
+				std::cout << "bestmove " << MoveToString(FindBestMove(board, maxDepth, limit)) << std::endl;
 		}
 	}
 	

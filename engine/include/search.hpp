@@ -1,5 +1,6 @@
 #pragma once
 
+#include "SmallButUsefulHelpers.hpp"
 #include "board.hpp"
 #include "move.hpp"
 #include "nnue.hpp"
@@ -8,7 +9,7 @@ constexpr int MATE = 30000;
 
 int MiniMaxAlphaBeta(const Board& board, int depth, int alpha, int beta, bool maximizingPlayer, int ply, const Accumulators& acc);
 
-Move FindBestMove(const Board& board, int depth);
+Move FindBestMove(const Board& board, int maxDepth, TimeLimit limit);
 
 bool InCheck(const Board& board);
 
