@@ -26,10 +26,10 @@ bool InCheck(const Board& board)
 // learnt and understood this concept from Sebastian Lague. credits to his video
 // at https://youtu.be/l-hh51ncgDI?si=vBlMfhgnyFj1tX2D
 // code is also taken from his video and made suited to C++ and my engine
-int MiniMaxAlphaBeta(const Board& board, int depth, int alpha, int beta, bool maximizingPlayer, int ply, const Accumulators& acc)
+int MiniMaxAlphaBeta(const Board& board, int depth, int alpha, int beta, bool maximizingPlayer, int ply, const Accumulators& accs)
 {
 	if (depth == 0)
-		return Quiescence(board, alpha, beta, maximizingPlayer, ply);
+		return Quiescence(board, alpha, beta, maximizingPlayer, ply, accs);
 	
 	MoveList listOfMoves;
 	GenerateLegalMoves(board, listOfMoves);
@@ -40,7 +40,7 @@ int MiniMaxAlphaBeta(const Board& board, int depth, int alpha, int beta, bool ma
 		return maximizingPlayer ? -MATE + ply : MATE - ply;	//second case is the stalemate case
 	}
 	
-	auto childAccs = acc;    
+	   
 	
 	if (maximizingPlayer)
 	{
@@ -48,7 +48,8 @@ int MiniMaxAlphaBeta(const Board& board, int depth, int alpha, int beta, bool ma
 		for (auto move : listOfMoves)
 		{
 			auto copyOfBoard = board;
-			MakeMove(copyOfBoard, move);                     // rootAcc in FindBestMove
+			MakeMove(copyOfBoard, move);
+			auto childAccs = accs; 
 			UpdateAccumulators(board, move, childAccs);
 			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, alpha, beta, false, ply + 1, childAccs);
 			maxEval = std::max(maxEval, eval);
@@ -66,6 +67,7 @@ int MiniMaxAlphaBeta(const Board& board, int depth, int alpha, int beta, bool ma
 		{
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, move);
+			auto childAccs = accs; 
 			UpdateAccumulators(board, move, childAccs);
 			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, alpha, beta, true,  ply + 1, childAccs);
 			minEval = std::min(minEval, eval);
@@ -86,7 +88,6 @@ Move FindBestMove(const Board& board, int depth)
 	Move bestMove;
 	Accumulators rootAccs;
 	RefreshAccumulators(board, rootAccs);
-	auto childAccs = rootAccs;
 	
 	if(listOfMoves.count == 0)
 	{
@@ -100,6 +101,7 @@ Move FindBestMove(const Board& board, int depth)
 		{
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, currentMove);
+			auto childAccs = rootAccs; 
 			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, maxEval, std::numeric_limits<int>::max(), false, 1, childAccs);
 			if (eval > maxEval)
 			{
@@ -117,6 +119,7 @@ Move FindBestMove(const Board& board, int depth)
 		{
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, currentMove);
+			auto childAccs = rootAccs; 
 			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, std::numeric_limits<int>::lowest(), minEval, true, 1, childAccs);
 			if (eval < minEval)
 			{
@@ -133,7 +136,6 @@ int Quiescence(const Board& board, int alpha, int beta, bool maximizingPlayer, i
 {
 	bool inCheck = InCheck(board);
 	int standPat = 0;
-	auto childAccs = accs;
 	
 	if(!inCheck)
 	{
@@ -180,8 +182,9 @@ int Quiescence(const Board& board, int alpha, int beta, bool maximizingPlayer, i
 				continue;
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, move);
+			auto childAccs = accs; 
 			UpdateAccumulators(board, move, childAccs);
-			auto eval = Quiescence(copyOfBoard, alpha, beta, false, ply + 1);	// quiescence is recursed instead
+			auto eval = Quiescence(copyOfBoard, alpha, beta, false, ply + 1, childAccs);	// quiescence is recursed instead
 			maxEval = std::max(maxEval, eval);
 			alpha = std::max(alpha, eval);
 			if(beta <= alpha)
@@ -199,8 +202,9 @@ int Quiescence(const Board& board, int alpha, int beta, bool maximizingPlayer, i
 				continue;
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, move);
+			auto childAccs = accs; 
 			UpdateAccumulators(board, move, childAccs);
-			auto eval = Quiescence(copyOfBoard, alpha, beta, true, ply + 1);
+			auto eval = Quiescence(copyOfBoard, alpha, beta, true, ply + 1, childAccs);
 			minEval = std::min(minEval, eval);
 			beta = std::min(beta, eval);
 			if(beta <= alpha)

@@ -222,9 +222,10 @@ void UpdateAccumulators(const Board& before, Move move, Accumulators& accs)
 
 void RefreshAccumulators(const Board& board, Accumulators& acc)
 {
-	BuildAccumulator(board, board.WhoToMove, acc[0]);
-	BuildAccumulator(board, (board.WhoToMove == Colour::white) ? Colour::black : Colour::white, acc[1]);
+	BuildAccumulator(board, Colour::white, acc[0]);
+	BuildAccumulator(board, Colour::black, acc[1]);
 }
+
 
 void UpdateAccumulators(const Board& before, Move move, Accumulators& acc);
 

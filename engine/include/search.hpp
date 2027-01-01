@@ -12,4 +12,4 @@ Move FindBestMove(const Board& board, int depth);
 
 bool InCheck(const Board& board);
 
-int Quiescence(const Board& board, int alpha, int beta, bool maximizingPlayer, int ply);
+int Quiescence(const Board& board, int alpha, int beta, bool maximizingPlayer, int ply, const Accumulators& accs);
