@@ -47,7 +47,7 @@ int MiniMaxAlphaBeta(const Board& board, int depth, int alpha, int beta, bool ma
 		{
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, move);
-			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, maxEval, beta, false, ply + 1);
+			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, alpha, beta, false, ply + 1);
 			maxEval = std::max(maxEval, eval);
 			alpha = std::max(alpha, eval);
 			if(beta <= alpha)
@@ -63,7 +63,7 @@ int MiniMaxAlphaBeta(const Board& board, int depth, int alpha, int beta, bool ma
 		{
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, move);
-			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, alpha, minEval, true,  ply + 1);
+			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, alpha, beta, true,  ply + 1);
 			minEval = std::min(minEval, eval);
 			beta = std::min(beta, eval);
 			if(beta <= alpha)
@@ -93,7 +93,7 @@ Move FindBestMove(const Board& board, int depth)
 		{
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, currentMove);
-			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, std::numeric_limits<int>::lowest(), std::numeric_limits<int>::max(), false, 1);
+			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, maxEval, std::numeric_limits<int>::max(), false, 1);
 			if (eval > maxEval)
 			{
 				maxEval = eval;
@@ -110,7 +110,7 @@ Move FindBestMove(const Board& board, int depth)
 		{
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, currentMove);
-			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, std::numeric_limits<int>::lowest(), std::numeric_limits<int>::max(), true, 1);
+			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, std::numeric_limits<int>::lowest(), minEval, true, 1);
 			if (eval < minEval)
 			{
 				minEval = eval;
@@ -172,7 +172,7 @@ int Quiescence(const Board& board, int alpha, int beta, bool maximizingPlayer, i
 				continue;
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, move);
-			auto eval = Quiescence(copyOfBoard, maxEval, beta, false, ply + 1);	// quiescence is recursed instead
+			auto eval = Quiescence(copyOfBoard, alpha, beta, false, ply + 1);	// quiescence is recursed instead
 			maxEval = std::max(maxEval, eval);
 			alpha = std::max(alpha, eval);
 			if(beta <= alpha)
@@ -190,7 +190,7 @@ int Quiescence(const Board& board, int alpha, int beta, bool maximizingPlayer, i
 				continue;
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, move);
-			auto eval = Quiescence(copyOfBoard, alpha, minEval, true, ply + 1);
+			auto eval = Quiescence(copyOfBoard, alpha, beta, true, ply + 1);
 			minEval = std::min(minEval, eval);
 			beta = std::min(beta, eval);
 			if(beta <= alpha)
