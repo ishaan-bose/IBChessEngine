@@ -4,11 +4,13 @@
 #include "move.hpp"
 #include "movegen.hpp"
 #include "nnue.hpp"
-#include <chrono>
+#include "search.hpp"
 #include <iostream>
 #include <sstream>
 #include <string>
-#include <fstream>
+#include <thread>
+#include <chrono>
+
 
 int main()
 {	
@@ -23,6 +25,14 @@ int main()
 	}	
 	
 	auto board = BoardFromFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+	
+	std::thread searchThread;
+
+	auto stopSearch = [&]
+	{
+		RequestStop();
+		if (searchThread.joinable()) searchThread.join();
+	};
 	
 	while (std::getline(std::cin, line))
 	{
@@ -76,55 +86,68 @@ int main()
 		}
 		else if (command == "go")
 		{
-			int wtime, btime, winc, binc, depth, movetime;
-			bool isInfiniteDepth = false;
+			int wtime = 0, btime = 0, winc = 0, binc = 0;
+			int movestogo = 0, depth = 0, movetime = 0;
 			std::string word;
+			
+			bool infinite = false;
+
 			while (words >> word)
 			{
-				if (word == "wtime")
-				{
-					words >> wtime;
-				}
-				else if (word == "btime")
-				{
-					words >> btime;
-				}
-				else if (word == "winc")
-				{
-					words >> winc;
-				}
-				else if (word == "binc")
-				{
-					words >> binc;
-				}
-				else if (word == "depth")
-				{
-					words >> depth;
-				}
-				else if (word == "infinite")
-				{
-					isInfiniteDepth = true;
-				}
+				if      (word == "wtime")     words >> wtime;
+				else if (word == "btime")     words >> btime;
+				else if (word == "winc")      words >> winc;
+				else if (word == "binc")      words >> binc;
+				else if (word == "movestogo") words >> movestogo;
+				else if (word == "depth")     words >> depth;
+				else if (word == "movetime")  words >> movetime;
+				else if (word == "infinite") infinite = true;
 			}
-			
-			//PLACEHOLDER CODE TO BE REPLACED BY SEARCH LATER
-			
-			MoveList list;
-			GenerateLegalMoves(board, list);
-			Move BestMove = list.moves[0];
 
-			if (list.count == 0)
+			const bool white = board.WhoToMove == Colour::white;
+			TimeLimit limit = ComputeTimeLimit(white ? wtime : btime,
+											   white ? winc : binc,
+											   movestogo);
+			int maxDepth = 64;
+			const int noLimit = 100'000'000;	// about 1.15 days
+
+			if (movetime > 0)
+				limit = {noLimit, std::max(movetime - 50, 10)};
+
+			if (depth > 0)
 			{
-				std::cout << "bestmove 0000" << std::endl;
-			}
-			else
-			{
-				std::cout << "bestmove " << MoveToString(BestMove) << std::endl;
+				maxDepth = depth;
+				if (wtime == 0 && btime == 0 && movetime == 0)
+					limit = {noLimit, noLimit};
 			}
 			
-			//PLACEHOLDER END
+			if (infinite) limit = {noLimit, noLimit};
+
+			stopSearch();   // end any earlier search
+			ClearStop();
+
+			searchThread = std::thread([board, maxDepth, limit, infinite]
+			{
+				MoveList list;
+				GenerateLegalMoves(board, list);
+
+				Move best{};
+				if (list.count > 0) best = FindBestMove(board, maxDepth, limit);
+
+				// UCI: after "go infinite", answer only once told to stop
+				while (infinite && !StopRequested())
+					std::this_thread::sleep_for(std::chrono::milliseconds(5));
+
+				std::cout << "bestmove " << (list.count > 0 ? MoveToString(best) : "0000") << std::endl;
+			});
+		}
+		else if (command == "stop")
+		{
+			stopSearch();
 		}
 	}
+	
+	stopSearch();
 	
 	return 0;
 }

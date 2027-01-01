@@ -3,9 +3,29 @@
 #include "board.hpp"
 #include "move.hpp"
 #include "movegen.hpp"
+#include <algorithm>
 #include <string>
 #include <string_view>
 
+struct TimeLimit { int soft; int hard; };   // milliseconds
+
+inline TimeLimit ComputeTimeLimit(int timeLeft, int inc, int movesToGo)
+{
+    if (timeLeft <= 0) return {5000, 5000};           // no clock was sent
+
+    int usable = std::max(timeLeft - 50, 10);         // margin for GUI delay
+    int movesLeft = movesToGo > 0 ? movesToGo + 2 : 30;
+
+    int soft = usable / movesLeft + inc * 3 / 4;
+
+    // never spend too much of the clock on one move
+    int maxShare = movesToGo == 1 ? usable * 3 / 4 : usable / 4;
+
+    int hard = std::max(std::min(soft * 3, maxShare), 10);
+    soft = std::min(soft, hard);
+
+    return {soft, hard};
+}
 
 inline void MakeMoveFromString(Board& board, std::string_view moveString)
 {
