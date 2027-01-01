@@ -389,6 +389,7 @@ void MakeMove(Board& board, Move move)
 			ours[as<int>(PieceType::rook)] |= 1ULL << rookTo;
 			break;
 		}
+
         case MoveType::promotion:
 		{
 			ours[as<int>(PieceType::pawn)] &= ~toBit;

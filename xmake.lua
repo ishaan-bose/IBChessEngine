@@ -5,7 +5,6 @@ add_rules("mode.debug", "mode.release")
 set_languages("c++20")
 set_warnings("all")
 set_policy("build.optimization.lto", true)
-add_requires("gtest", {configs = {main = true}})
 
 target("core")
     set_kind("static")
@@ -20,3 +19,6 @@ target("IBChessEngine")
 	add_rules("utils.bin2c", {extensions = {".nnue"}})
     add_files("NNUE/starter.nnue", {nozeroend = true})
 	add_vectorexts("avx2")
+    if is_host("windows") then
+        add_ldflags("-static", {force = true})
+    end
