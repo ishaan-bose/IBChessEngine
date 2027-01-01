@@ -109,7 +109,7 @@ int main()
 											   white ? winc : binc,
 											   movestogo);
 			int maxDepth = 64;
-			const int noLimit = 100'000'000;	// about 1.15 hours
+			const int noLimit = 100'000'000;	// about 1.15 days
 
 			if (movetime > 0)
 				limit = {noLimit, std::max(movetime - 50, 10)};
