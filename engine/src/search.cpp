@@ -101,7 +101,8 @@ Move FindBestMove(const Board& board, int depth)
 		{
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, currentMove);
-			auto childAccs = rootAccs; 
+			auto childAccs = rootAccs;
+			UpdateAccumulators(board, currentMove, childAccs);
 			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, maxEval, std::numeric_limits<int>::max(), false, 1, childAccs);
 			if (eval > maxEval)
 			{
@@ -119,7 +120,8 @@ Move FindBestMove(const Board& board, int depth)
 		{
 			auto copyOfBoard = board;
 			MakeMove(copyOfBoard, currentMove);
-			auto childAccs = rootAccs; 
+			auto childAccs = rootAccs;
+			UpdateAccumulators(board, currentMove, childAccs);
 			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, std::numeric_limits<int>::lowest(), minEval, true, 1, childAccs);
 			if (eval < minEval)
 			{
