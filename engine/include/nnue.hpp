@@ -1,6 +1,7 @@
 #pragma once
 
 #include "board.hpp"
+#include "move.hpp"
 #include <cstdint>
 #include <string>
 
@@ -12,6 +13,9 @@ constexpr int OUTPUT_BUCKETS = 1;    // 8 later
 constexpr int QA = 255;
 constexpr int QB = 64;
 constexpr int SCALE = 400;
+
+using Accumulator = Arr<std::int16_t, HIDDEN>;
+using Accumulators = Arr<Accumulator, 2>;
 
 struct NetworkHeader
 {
@@ -34,4 +38,8 @@ bool LoadEmbeddedNetwork();
 
 int FeatureIndex(Colour view, Colour pieceColour, PieceType type, int square);
 
-int Evaluate(const Board& board);
+void RefreshAccumulators(const Board& board, Accumulators& acc);
+
+void UpdateAccumulators(const Board& before, Move move, Accumulators& acc);
+
+int Evaluate(const Accumulators& acc, Colour sideToMove);

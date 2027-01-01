@@ -1,6 +1,7 @@
 #include "nnue.hpp"
 #include "bitboard.hpp"
 #include "board.hpp"
+#include "move.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -72,8 +73,6 @@ int FeatureIndex(Colour view, Colour pieceColour, PieceType type, int square)
 	//xor with 56 flips it across the board.
 }
 
-using Accumulator = Arr<std::int16_t, HIDDEN>;
-
 inline void BuildAccumulator(const Board& board, Colour view, Accumulator& acc)
 {	
 	acc = network.featureBias;
@@ -121,17 +120,119 @@ int Evaluate(const Board& board) // centipawns, positive = White is better
 }
  */
  
- 
 
 // SIMD version is done because it actually does it better than what the compiler does
 // even though the compiler does kinda optimize its not that good over here.
 
+//this is the normal default evaluate function
 int Evaluate(const Board& board)
 {
-	Accumulator ourColourAcc;
-	BuildAccumulator(board, board.WhoToMove, ourColourAcc);
-	Accumulator theirColourAcc;
-	BuildAccumulator(board, (board.WhoToMove == Colour::white) ? Colour::black : Colour::white, theirColourAcc);
+	Accumulators accs;
+	RefreshAccumulators(board, accs);
+	return Evaluate(accs, board.WhoToMove);
+}
+
+static void AddFeature(Accumulators& accs, Colour colour, PieceType type, int square)
+{	
+	auto f = FeatureIndex(Colour::white, colour, type, square);
+	for (int i = 0; i < HIDDEN; i++)
+	{
+		accs[as<int>(Colour::white)][i] += network.featureWeights[0][f][i];
+	}
+	
+	f = FeatureIndex(Colour::black, colour, type, square);
+	for (int i = 0; i < HIDDEN; i++)
+	{
+		accs[as<int>(Colour::black)][i] += network.featureWeights[0][f][i];
+	}
+}
+
+static void RemoveFeature(Accumulators& accs, Colour colour, PieceType type, int square)
+{
+    auto f = FeatureIndex(Colour::white, colour, type, square);
+	for (int i = 0; i < HIDDEN; i++)
+	{
+		accs[as<int>(Colour::white)][i] -= network.featureWeights[0][f][i];
+	}
+	
+	f = FeatureIndex(Colour::black, colour, type, square);
+	for (int i = 0; i < HIDDEN; i++)
+	{
+		accs[as<int>(Colour::black)][i] -= network.featureWeights[0][f][i];
+	}
+}
+
+void UpdateAccumulators(const Board& before, Move move, Accumulators& accs)
+{
+    // us = before.WhoToMove, them = the other
+    // moving = which of our piece types is on move.from   (TestBit)
+    //
+    // remove (us, moving, from)
+    // if an enemy piece is on move.to: find its type, remove it
+    // add (us, moving OR promotionPiece if promotion, to)
+    //
+    // en passant: also remove their pawn, one rank behind move.to
+    // castling:   also remove our rook and add it at its new square
+    //             (same rookFrom/rookTo as in MakeMove)
+	
+	auto ourColour = before.WhoToMove;
+	auto enemyColour = (before.WhoToMove == Colour::white) ? Colour::black : Colour::white;
+	
+	PieceType moving;
+	
+	for (auto pieceType : {PieceType::knight, PieceType::pawn, PieceType::queen, PieceType::rook, PieceType::king, PieceType::bishop})
+	{
+		if(TestBit(before.pieces[as<int>(ourColour)][as<int>(pieceType)], move.from))
+		{
+			moving = pieceType;
+			break;
+		}
+	}
+	
+	RemoveFeature(accs, ourColour, moving, move.from);
+	
+	//remove enemy piece if it was a normal capture
+	for (auto pieceType : {PieceType::knight, PieceType::pawn, PieceType::queen, PieceType::rook, PieceType::king, PieceType::bishop})
+	{
+		if(TestBit(before.pieces[as<int>(enemyColour)][as<int>(pieceType)], move.to))
+		{
+			RemoveFeature(accs, enemyColour, pieceType, move.to);
+			break;
+		}
+	}
+	
+	AddFeature(accs, ourColour, (move.type == MoveType::promotion) ? move.promotionPiece : moving, move.to);
+	
+	if (move.type == MoveType::enPassant)
+	{
+		// captured en passant pawn is behind the square that our pawn moves to
+		const int forward = (ourColour == Colour::white) ? 8 : -8;
+		RemoveFeature(accs, enemyColour, PieceType::pawn, move.to - forward);
+	}
+	
+	if(move.type == MoveType::castling)
+	{
+		auto rookFrom = (move.to > move.from) ? move.to + 1 : move.to - 2 ;
+		auto rookTo = (move.to > move.from) ? move.to - 1 : move.to + 1 ;
+		AddFeature(accs, ourColour, PieceType::rook, rookTo);
+		RemoveFeature(accs, ourColour, PieceType::rook, rookFrom);
+	}
+	
+}
+
+void RefreshAccumulators(const Board& board, Accumulators& acc)
+{
+	BuildAccumulator(board, board.WhoToMove, acc[0]);
+	BuildAccumulator(board, (board.WhoToMove == Colour::white) ? Colour::black : Colour::white, acc[1]);
+}
+
+void UpdateAccumulators(const Board& before, Move move, Accumulators& acc);
+
+int Evaluate(const Accumulators& accs, Colour sideToMove)
+{
+	const int us = static_cast<int>(sideToMove);   // white = 0, black = 1
+    const Accumulator& ourColourAcc   = accs[us];
+    const Accumulator& theirColourAcc = accs[1 - us];
 
 	const __m256i zero = _mm256_setzero_si256();
 	// TODO 1: a register called "ceiling", holding 16 copies of QA
@@ -166,5 +267,5 @@ int Evaluate(const Board& board)
 		sum += lane;
 
 	auto value = (sum / QA + network.outputBias[0]) * SCALE / (as<std::int64_t>(QA * QB));
-	return (board.WhoToMove == Colour::black) ? -value : value;
+	return (sideToMove == Colour::black) ? -value : value;
 }
