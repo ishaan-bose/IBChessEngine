@@ -161,7 +161,7 @@ int MiniMaxAlphaBeta(const Board& board, int depth, int alpha, int beta, bool ma
 // almost the same as the FindBestMove from the previous commits, just a small tweak to search the previous best if it existed
 // we then search the previous best first before other things because statistically that is still probably the best one
 // and even if not, it helps do pruning of branches tremendously.
-static Move SearchRoot(const Board& board, int depth, std::optional<Move> previousBest)
+static Move SearchRoot(const Board& board, int depth, std::optional<Move> previousBest, int& score)
 {
 	MoveList listOfMoves;
 	GenerateLegalMoves(board, listOfMoves);
@@ -213,6 +213,7 @@ static Move SearchRoot(const Board& board, int depth, std::optional<Move> previo
 			}
 		}
 		
+		score = maxEval;
 		return bestMove.value();
 	}
 	else // black to play, some stuff is flipped.
@@ -235,6 +236,7 @@ static Move SearchRoot(const Board& board, int depth, std::optional<Move> previo
 			}
 		}
 		
+		score = minEval;
 		return bestMove.value();
 	}
 }
@@ -271,11 +273,11 @@ Move FindBestMove(const Board& board, int maxDepth, TimeLimit limit)
     std::optional<Move> bestMove;
     for (int depth = 1; depth <= maxDepth; depth++)
     {
-        rootDepth = depth;
-        Move result = SearchRoot(board, depth, bestMove);
-        if (stopped) break;
-        bestMove = result;
-        std::cout << "info depth " << depth << std::endl;
+        int score = 0;
+		Move result = SearchRoot(board, depth, bestMove, score);
+		if (stopped) break;
+		bestMove = result;
+		PrintInfo(depth, score, result, start, board.WhoToMove == Colour::white);
 		
 		if (Clock::now() - start >= std::chrono::milliseconds(limit.soft / 2))
 			break;
