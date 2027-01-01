@@ -180,9 +180,10 @@ static Move SearchRoot(const Board& board, int depth, std::optional<Move> previo
 		for (int i = 0; i < listOfMoves.count; i++)
 		{
 			auto move = listOfMoves.moves[i];
-			bool isSame = previousBest->from == move.from && previousBest->to == move.to
-				&& (previousBest->type == MoveType::promotion)
-				? move.promotionPiece == previousBest->promotionPiece : move.type == previousBest->type;
+			bool isSame = (previousBest->from == move.from) && (previousBest->to == move.to)
+				&& (previousBest->type == MoveType::promotion
+					? move.promotionPiece == previousBest->promotionPiece
+					: move.type == previousBest->type);
 			if (isSame)
 			{
 				scores[i] = 1000;
@@ -221,7 +222,7 @@ static Move SearchRoot(const Board& board, int depth, std::optional<Move> previo
 		}
 		
 		score = maxEval;
-		return bestMove.value();
+		return bestMove.value_or(Move{});
 	}
 	else // black to play, some stuff is flipped.
 	{
@@ -244,7 +245,7 @@ static Move SearchRoot(const Board& board, int depth, std::optional<Move> previo
 		}
 		
 		score = minEval;
-		return bestMove.value();
+		return bestMove.value_or(Move{});
 	}
 }
 
@@ -280,7 +281,9 @@ Move FindBestMove(const Board& board, int maxDepth, TimeLimit limit)
     std::optional<Move> bestMove;
     for (int depth = 1; depth <= maxDepth; depth++)
     {
+
         int score = 0;
+		rootDepth = depth;
 		Move result = SearchRoot(board, depth, bestMove, score);
 		if (stopped) break;
 		bestMove = result;
