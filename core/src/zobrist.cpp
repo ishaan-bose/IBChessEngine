@@ -4,17 +4,6 @@
 #include <bit>
 #include <random>
 
-static bool CanCaptureEnPassant(const Board& board)
-{
-    // no en passant square (-1): false
-    // the capturing pawn belongs to the side to move, and stands one rank
-    //     "behind" the ep square: ep - 8 for White, ep + 8 for Black
-    // it must be on a neighbouring file, so check (behind - 1) and (behind + 1)
-    // careful: if the ep file is 0 there is no left neighbour, if 7 no right one
-	
-	
-}
-
 namespace Zobrist
 {
 	Key pieceSquareHash[2][6][64];

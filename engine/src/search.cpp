@@ -47,7 +47,7 @@ static bool IsDraw(const Board& board)
 	// just on the second occurence, because its not worth implementing that extra logic
 	// since practically speaking, it is extremely likely that if the position repeated twice, it probably
 	// is heading to a draw anyways
-	for (int back = 4; back < MAX_REPETITION_LOOKBACK; back += 2)
+	for (int back = 4; back <= MAX_REPETITION_LOOKBACK; back += 2)
 	{
 		if(back <= board.halfMoveClock && back <= history.size())
 			if(history[history.size() - back] == board.hash)
@@ -248,7 +248,9 @@ static Move SearchRoot(const Board& board, int depth, std::optional<Move> previo
 			MakeMove(copyOfBoard, currentMove);
 			auto childAccs = rootAccs;
 			UpdateAccumulators(board, currentMove, childAccs);
+			history.push_back(board.hash);
 			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, maxEval, std::numeric_limits<int>::max(), false, 1, childAccs);
+			history.pop_back();
 			if (stopped) break;
 			if (eval > maxEval)
 			{
@@ -271,7 +273,9 @@ static Move SearchRoot(const Board& board, int depth, std::optional<Move> previo
 			MakeMove(copyOfBoard, currentMove);
 			auto childAccs = rootAccs;
 			UpdateAccumulators(board, currentMove, childAccs);
+			history.push_back(board.hash);
 			auto eval = MiniMaxAlphaBeta(copyOfBoard, depth - 1, std::numeric_limits<int>::lowest(), minEval, true, 1, childAccs);
+			history.pop_back();
 			if (stopped) break;
 			if (eval < minEval)
 			{
