@@ -2,8 +2,11 @@
 #include "bitboard.hpp"
 #include "board.hpp"
 #include "move.hpp"
+#include "zobrist.hpp"
 #include <bit>
+#include <cassert>
 #include <cstdint>
+#include <iostream>
 
 #define as static_cast
 
@@ -347,8 +350,7 @@ void GenerateLegalMoves(const Board& board, MoveList& list)
 }
 
 void MakeMove(Board& board, Move move)
-{
-    	
+{	
 	auto ourColour = board.WhoToMove;
 	auto enemyColour = (ourColour == Colour::white) ? Colour::black : Colour::white;
 	const int forward = (ourColour == Colour::white) ? 8 : -8;
@@ -361,9 +363,16 @@ void MakeMove(Board& board, Move move)
 	
 	// there is always a piece of ours on move.from
 	const int moving = as<int>(*PieceOn(board, ourColour, move.from));
+	
+	board.hash ^= Zobrist::pieceSquareHash[as<int>(ourColour)][moving][move.from];	// XOR out where we are moving from
+	board.hash ^= Zobrist::pieceSquareHash[as<int>(ourColour)][moving][move.to];	// and XOR into where we end up
+	// there will be a special promotion undoing of this hash and adding promotion piece instead
 
 	const auto captured = PieceOn(board, enemyColour, move.to);
 	const bool isCapture = captured.has_value();
+	
+	board.hash ^= (isCapture) ? Zobrist::pieceSquareHash[as<int>(enemyColour)][as<int>(*captured)][move.to] : 0ULL;
+	//xoring with 0 means it stays the same
 	
 	if (isCapture)
 	{
@@ -372,12 +381,14 @@ void MakeMove(Board& board, Move move)
 
     ours[moving] ^= fromBit | toBit;   // flips from 1->0 and to 0->1
 
+	board.hash ^= (board.enPassantSquare != -1) ? Zobrist::enPassantFileHash[board.enPassantSquare & 7] : 0ULL;
 	
 	switch (move.type)
 	{
         case MoveType::enPassant:
 		{
 			enemy[as<int>(PieceType::pawn)] &= ~(1ULL << (move.to - forward));
+			board.hash ^= Zobrist::pieceSquareHash[as<int>(enemyColour)][as<int>(PieceType::pawn)][move.to - forward];
 			break;
 		}
         case MoveType::castling:
@@ -387,6 +398,8 @@ void MakeMove(Board& board, Move move)
 			auto rookTo = (move.to > move.from) ? move.to - 1 : move.to + 1 ;
 			ours[as<int>(PieceType::rook)] &= ~(1ULL << rookFrom);
 			ours[as<int>(PieceType::rook)] |= 1ULL << rookTo;
+			board.hash ^= Zobrist::pieceSquareHash[as<int>(ourColour)][as<int>(PieceType::rook)][rookFrom];
+			board.hash ^= Zobrist::pieceSquareHash[as<int>(ourColour)][as<int>(PieceType::rook)][rookTo];
 			break;
 		}
 
@@ -394,16 +407,26 @@ void MakeMove(Board& board, Move move)
 		{
 			ours[as<int>(PieceType::pawn)] &= ~toBit;
 			ours[as<int>(move.promotionPiece)] |= toBit;
+			board.hash ^= Zobrist::pieceSquareHash[as<int>(ourColour)][moving][move.to];	// undoing
+			// the hash is the exact same operation.
+			board.hash ^= Zobrist::pieceSquareHash[as<int>(ourColour)][as<int>(move.promotionPiece)][move.to];	// putting
+			// promotion piece instead
 			break;
 		}
 	}
 
+	board.hash ^= Zobrist::castlingHash[board.castlingRights];
     board.castlingRights &= CASTLING_MASK[move.from] & CASTLING_MASK[move.to];
+	board.hash ^= Zobrist::castlingHash[board.castlingRights];
 	
 	board.enPassantSquare = (move.type == MoveType::doublePush) ? as<OneByteSignedData>(move.to - forward) : -1;
 	
+	board.hash ^= (board.enPassantSquare != -1) ? Zobrist::enPassantFileHash[(move.to - forward) & 7] : 0ULL;
+	
 	board.halfMoveClock = (moving == as<int>(PieceType::pawn) || isCapture) ? 0 : board.halfMoveClock + 1;
 	board.fullMoveNumber += (ourColour == Colour::black) ? 1 : 0;
+	
+	board.hash ^= Zobrist::blackToMoveHash;	//do this every move
 
 	board.WhoToMove = enemyColour;
 }

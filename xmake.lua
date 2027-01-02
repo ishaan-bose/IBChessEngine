@@ -19,6 +19,6 @@ target("IBChessEngine")
 	add_rules("utils.bin2c", {extensions = {".nnue"}})
     add_files("NNUE/starter.nnue", {nozeroend = true})
 	add_vectorexts("avx2")
-    if is_host("windows") then
+    if is_host("windows", "linux") then
         add_ldflags("-static", {force = true})
     end

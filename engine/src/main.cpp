@@ -5,11 +5,13 @@
 #include "movegen.hpp"
 #include "nnue.hpp"
 #include "search.hpp"
+#include "zobrist.hpp"
 #include <iostream>
 #include <sstream>
 #include <string>
 #include <thread>
 #include <chrono>
+#include <vector>
 
 
 int main()
@@ -24,7 +26,12 @@ int main()
 		return 1;
 	}	
 	
+	Zobrist::Init();
+		
 	auto board = BoardFromFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+	
+	std::vector<Key> gameHistory;
+	gameHistory.reserve(256);	// reserving vectors always a good practice :)
 	
 	std::thread searchThread;
 
@@ -53,6 +60,7 @@ int main()
 		}
 		else if (command == "ucinewgame")
 		{
+			gameHistory.clear();
 			board = BoardFromFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
 		}
 		else if (command == "position")
@@ -72,11 +80,14 @@ int main()
 			{
 				board = BoardFromFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
 			}
-
+			
+			gameHistory.clear();
+			
 			std::string moveString;
 			words >> moveString;
 			while (words >> moveString)
 			{
+				gameHistory.push_back(board.hash);
 				MakeMoveFromString(board, moveString);
 			}
 		}
@@ -126,13 +137,13 @@ int main()
 			stopSearch();   // end any earlier search
 			ClearStop();
 
-			searchThread = std::thread([board, maxDepth, limit, infinite]
+			searchThread = std::thread([board, maxDepth, limit, infinite, gameHistory]
 			{
 				MoveList list;
 				GenerateLegalMoves(board, list);
 
 				Move best{};
-				if (list.count > 0) best = FindBestMove(board, maxDepth, limit);
+				if (list.count > 0) best = FindBestMove(board, maxDepth, limit, gameHistory);
 
 				// UCI: after "go infinite", answer only once told to stop
 				while (infinite && !StopRequested())

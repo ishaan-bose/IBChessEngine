@@ -46,6 +46,7 @@ struct Board
 	OneByteSignedData enPassantSquare = -1;	// -1 means no enPassant square currently
 	OneByteData halfMoveClock = 0;
 	TwoByteData fullMoveNumber = 1;
+	std::uint64_t hash = 0;
 };
 
 // which piece of this colour stands on the square, empty if there is none
